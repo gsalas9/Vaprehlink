@@ -15,6 +15,8 @@ body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;colo
 .topbar .user{background:rgba(255,255,255,.2);border-radius:14px;padding:4px 12px}
 .menu{background:#fff;height:44px;display:flex;align-items:center;gap:26px;padding:0 20px;border-bottom:1px solid var(--line);color:var(--muted)}
 .menu .active{color:var(--blue);font-weight:600}
+  .menu-link{color:var(--muted);text-decoration:none}
+  .menu-link:hover{color:var(--blue)}
 .wrap{margin:32px auto;max-width:1220px;background:#fff;border:1px solid var(--line);border-radius:4px;min-height:600px;display:flex;flex-direction:column}
 .head{display:flex;align-items:center;border-bottom:1px solid var(--line);height:52px;padding-left:16px;gap:10px}
 .head h2{font-weight:400;font-size:20px;color:var(--muted);margin:0 6px 0 0}
@@ -72,7 +74,11 @@ td.p{position:relative}
   <div class="user" id="usuarioNombre">—</div>
 </div>
 <nav class="menu">
-  <span class="active">Agenda</span><span>Pacientes</span><span>Cajas</span><span>Recaudación ▾</span><span>Administración ▾</span><span>Reportes ▾</span><span>CRM ▾</span>
+  <span class="active">Agenda</span><span>Pacientes</span><span>Cajas</span><span>Recaudación ▾</span>
+  <a href="admin/odontologos.html" class="menu-link">Odontólogos</a>
+  <a href="admin/usuarios.html" class="menu-link">Usuarios</a>
+  <a href="admin/laboratorios.html" class="menu-link">Laboratorios</a>
+  <span>Reportes ▾</span><span>CRM ▾</span>
 </nav>
 
 <div class="wrap">
