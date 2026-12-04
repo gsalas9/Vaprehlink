@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ingreso - Clínica</title>
+<style>
+  body{font-family:Arial,sans-serif;background:#f3f5f8;display:flex;justify-content:center;align-items:center;min-height:100vh;margin:0}
+  .caja{background:#fff;padding:30px;border-radius:8px;width:320px;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+  label{display:block;margin-top:12px;font-size:14px}
+  input{width:100%;padding:8px;margin-top:4px;box-sizing:border-box}
+  button{width:100%;margin-top:18px;padding:10px;background:#0a6fe0;color:#fff;border:0;border-radius:4px;cursor:pointer;font-size:15px}
+  button:disabled{background:#8fb8ec}
+  #msg{color:#c00;margin-top:10px;min-height:18px;font-size:14px;word-break:break-word}
+</style>
+</head>
+<body>
+<div class="caja">
+  <h2>Iniciar sesión</h2>
+  <form id="form">
+    <label>Correo<input type="email" id="email" required></label>
+    <label>Contraseña<input type="password" id="password" required></label>
+    <button type="submit" id="boton">Ingresar</button>
+  </form>
+  <div id="msg"></div>
+</div>
+
+<script type="module">
+import { supabase } from "./js/supabase.js";
+
+const form = document.getElementById("form");
+const msg = document.getElementById("msg");
+const boton = document.getElementById("boton");
+
+console.log("Login cargado correctamente");
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  msg.textContent = "";
+  boton.disabled = true;
+  boton.textContent = "Ingresando...";
+
+  try {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: document.getElementById("email").value.trim(),
+      password: document.getElementById("password").value,
+    });
+
+    if (error) {
+      console.error("Error de Supabase:", error);
+      msg.textContent = "Error: " + error.message;
+      return;
+    }
+
+    console.log("Sesión iniciada:", data.user.email);
+    window.location.href = "agenda.html";
+  } catch (err) {
+    console.error("Error inesperado:", err);
+    msg.textContent = "Error inesperado: " + err.message;
+  } finally {
+    boton.disabled = false;
+    boton.textContent = "Ingresar";
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agenda de citas</title>
+<style>
+:root{--blue:#1b8ccf;--blue-d:#0f6fa8;--bg:#f2f4f7;--line:#dfe3e8;--text:#333;--muted:#6b7280;
+--green:#2e9e3a;--green-l:#9fd3a4;--red:#e02424;--orange:#f59e0b;--purple:#8b1fd6}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;color:var(--text);background:var(--bg)}
+.topbar{background:var(--blue);color:#fff;height:48px;display:flex;align-items:center;gap:20px;padding:0 16px}
+.topbar input{flex:0 1 380px;height:32px;border:0;border-radius:4px;padding:0 10px;font-size:13px}
+.topbar .sede{margin-left:auto;font-weight:600}
+.topbar .user{background:rgba(255,255,255,.2);border-radius:14px;padding:4px 12px}
+.menu{background:#fff;height:44px;display:flex;align-items:center;gap:26px;padding:0 20px;border-bottom:1px solid var(--line);color:var(--muted)}
+.menu .active{color:var(--blue);font-weight:600}
+.wrap{margin:32px auto;max-width:1220px;background:#fff;border:1px solid var(--line);border-radius:4px;min-height:600px;display:flex;flex-direction:column}
+.head{display:flex;align-items:center;border-bottom:1px solid var(--line);height:52px;padding-left:16px;gap:10px}
+.head h2{font-weight:400;font-size:20px;color:var(--muted);margin:0 6px 0 0}
+.badge{background:var(--blue);color:#fff;font-size:12px;padding:3px 10px;border-radius:3px;font-weight:600}
+.tab{padding:0 16px;height:52px;display:flex;align-items:center;cursor:pointer;color:var(--muted);border-bottom:3px solid transparent}
+.tab.active{background:#e9ecf0;color:var(--text);border-bottom-color:#c5ccd6}
+.actions{margin-left:auto;display:flex;gap:8px;padding-right:12px}
+.btn{height:32px;padding:0 12px;border:1px solid #cfd5dd;background:#fff;border-radius:3px;cursor:pointer;font-size:13px;color:var(--text)}
+.btn.primary{background:var(--blue);color:#fff;border-color:var(--blue-d)}
+.body{display:flex;flex:1}
+.side{width:250px;border-right:1px solid var(--line);padding:14px 0 0;flex-shrink:0}
+.datebox{text-align:center}
+.datebox .dow{font-size:18px}
+.datebox .nav{display:flex;align-items:center;justify-content:space-between;padding:4px 20px}
+.datebox .big{font-size:52px;font-weight:600;line-height:1}
+.datebox .arrow{background:none;border:0;font-size:28px;color:var(--blue);cursor:pointer}
+.datebox .month{font-size:20px;color:#444;margin-top:4px}
+.alert{margin:14px 0 10px;background:#fdf6e3;color:#b7860b;padding:10px;text-align:center;font-size:15px;cursor:pointer}
+.side select{width:calc(100% - 30px);margin:0 15px 10px;height:32px;border:1px solid #cfd5dd;border-radius:3px;padding:0 6px;font-size:13px}
+.side .chk{display:flex;align-items:flex-start;gap:8px;padding:6px 15px;cursor:pointer;color:var(--blue);font-size:13px;line-height:1.3}
+.side .chk.off{color:#aaa}
+.side .sep{border-top:1px solid var(--line);margin:8px 0}
+.side .autorefresh{padding:20px 15px;color:var(--muted);font-size:12.5px;text-align:center;line-height:1.4}
+.side .autorefresh label{color:#333;font-size:14px;display:flex;justify-content:center;gap:6px;margin-bottom:6px}
+.main{flex:1;padding:14px 12px 0 0;min-width:0}
+.main .search-p input{width:100%;height:36px;border:1px solid #cfd5dd;border-radius:4px;padding:0 12px;font-size:14px;margin-bottom:16px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line);font-size:14px}
+td{padding:0 10px;border-bottom:1px solid var(--line);vertical-align:middle;height:92px}
+td.hora{width:90px;padding:0 4px 0 0}
+.slot{width:70px;border-radius:3px;text-align:center;background:var(--green-l);color:#222;font-size:14px;padding:8px 0;line-height:1.4}
+.slot.red{background:var(--red);color:#fff}
+.slot small{display:block;font-size:12px}
+.acc{position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--blue)}
+td.p{position:relative}
+.pname{color:var(--blue);font-weight:600;text-decoration:none}
+.pname:hover{text-decoration:underline}
+.phone{color:#555;font-size:13px;margin-top:2px}
+.multi{color:var(--orange);font-size:13px;font-weight:600;margin:2px 0}
+.doc{color:#333}
+.estado select{border:0;background:none;color:var(--blue);font-size:14px;cursor:pointer;padding:0}
+.estado .resp{font-size:13px;margin-top:4px;color:#555}
+.sit{display:inline-block;padding:7px 10px;border-radius:3px;color:#fff;font-weight:600;font-size:14px;min-width:150px;text-align:center}
+.s-no{background:var(--orange)}
+.s-hay{background:var(--green)}
+.s-deuda{background:var(--red)}
+.empty{text-align:center;color:var(--muted);padding:40px 0}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <input id="buscadorGlobal" placeholder="Busca pacientes por nombre o documento de ID">
+  <div class="sede">Sede - J.I. Bustamante ▾</div>
+  <div class="user" id="usuarioNombre">—</div>
+</div>
+<nav class="menu">
+  <span class="active">Agenda</span><span>Pacientes</span><span>Cajas</span><span>Recaudación ▾</span><span>Administración ▾</span><span>Reportes ▾</span><span>CRM ▾</span>
+</nav>
+
+<div class="wrap">
+  <div class="head">
+    <h2>Agenda</h2>
+    <span class="badge" id="contador">0 Citas</span>
+    <div class="tab active">☰ Diaria</div>
+    <div class="actions">
+      <button class="btn primary" onclick="alert('Formulario de nueva cita: pendiente')">Dar cita ▾</button>
+      <button class="btn" id="btnFecha">▦ Fecha</button>
+      <button class="btn" onclick="window.print()">🖶 Imprimir</button>
+    </div>
+  </div>
+
+  <div class="body">
+    <aside class="side">
+      <div class="datebox">
+        <div class="dow" id="dow"></div>
+        <div class="nav">
+          <button class="arrow" id="prev">‹</button>
+          <div class="big" id="dia"></div>
+          <button class="arrow" id="next">›</button>
+        </div>
+        <div class="month" id="mes"></div>
+      </div>
+
+      <div class="alert" id="anulaciones">⚠ 0 anulaciones</div>
+
+      <select id="profesional"><option value="">Todos los profesionales</option></select>
+
+      <label class="chk"><input type="checkbox" id="marcarTodos"> Marcar todos</label>
+      <div class="sep"></div>
+      <div id="filtros"></div>
+
+      <div class="sep"></div>
+      <div class="autorefresh">
+        <label><input type="checkbox" id="autoRefresh" checked> Recarga automática</label>
+        Esta agenda se recarga automáticamente luego de 40 segundos de inactividad
+      </div>
+    </aside>
+
+    <section class="main">
+      <div class="search-p">
+        <input id="buscarPaciente" placeholder="Buscar nombre del paciente en las citas del día...">
+      </div>
+      <table>
+        <thead><tr><th>Hora</th><th>Paciente</th><th>Doctor</th><th>Estado de la cita</th><th>Situación</th></tr></thead>
+        <tbody id="cuerpo"></tbody>
+      </table>
+      <div class="empty" id="vacio" style="display:none">No hay citas que coincidan con los filtros.</div>
+      <div id="error" style="color:#c00;padding:10px"></div>
+    </section>
+  </div>
+</div>
+
+<script type="module">
+import { supabase } from "./js/supabase.js";
+
+const ZONA = "America/Lima";
+const ESTADOS = {
+  programada:"Programada", confirmada:"Confirmada", en_espera:"En espera",
+  en_atencion:"En atención", atendida:"Atendida", cancelada:"Cancelada",
+  no_asistio:"No asistió", reprogramada:"Reprogramada"
+};
+const ACTIVOS_INICIO = ["programada","confirmada","en_espera","en_atencion","atendida","no_asistio"];
+const DIAS = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
+const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+
+let fecha = new Intl.DateTimeFormat("en-CA",{timeZone:ZONA}).format(new Date()); // AAAA-MM-DD
+let citas = [];          // filas de la tabla citas del día
+let presupuestos = {};   // id -> { total, pagado }
+let uid = null;
+let busqueda = "";
+let ultimaActividad = Date.now();
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
+  (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hora = (iso) => new Date(iso).toLocaleTimeString("es-PE",{timeZone:ZONA,hour:"2-digit",minute:"2-digit",hour12:false});
+const nombrePaciente = (c) => `${c.pacientes?.nombres ?? ""} ${c.pacientes?.apellidos ?? ""}`.trim();
+
+// ---------- Fecha ----------
+function mostrarFecha(){
+  const [y,m,d] = fecha.split("-").map(Number);
+  $("dow").textContent = DIAS[new Date(Date.UTC(y,m-1,d)).getUTCDay()];
+  $("dia").textContent = d;
+  $("mes").textContent = `${MESES[m-1]} ${y}`;
+}
+function moverDia(n){
+  const t = new Date(`${fecha}T12:00:00-05:00`).getTime() + n*86400000;
+  fecha = new Intl.DateTimeFormat("en-CA",{timeZone:ZONA}).format(new Date(t));
+  mostrarFecha(); cargar();
+}
+$("prev").onclick = () => moverDia(-1);
+$("next").onclick = () => moverDia(1);
+$("btnFecha").onclick = () => {
+  const nueva = prompt("Fecha (AAAA-MM-DD)", fecha);
+  if (nueva && /^\d{4}-\d{2}-\d{2}$/.test(nueva)) { fecha = nueva; mostrarFecha(); cargar(); }
+};
+
+// ---------- Filtros de estado ----------
+function crearFiltros(){
+  $("filtros").innerHTML = Object.entries(ESTADOS).map(([k,v]) =>
+    `<label class="chk ${ACTIVOS_INICIO.includes(k)?"":"off"}">
+       <input type="checkbox" class="fe" value="${k}" ${ACTIVOS_INICIO.includes(k)?"checked":""}> ${v}</label>`).join("");
+  $("marcarTodos").checked = true;
+}
+const estadosActivos = () => [...document.querySelectorAll(".fe:checked")].map(c => c.value);
+$("filtros").addEventListener("change", render);
+$("marcarTodos").addEventListener("change", (e) => {
+  document.querySelectorAll(".fe").forEach(c => c.checked = e.target.checked);
+  render();
+});
+$("anulaciones").onclick = () => {
+  document.querySelector('.fe[value="cancelada"]').checked = true;
+  render();
+};
+
+// ---------- Carga de datos ----------
+async function cargar(){
+  $("error").textContent = "";
+  // Rango del día en hora de Lima (Perú no usa horario de verano)
+  const inicio = new Date(`${fecha}T00:00:00-05:00`);
+  const fin = new Date(inicio.getTime() + 86400000);
+
+  let q = supabase.from("citas")
+    .select(`id, paciente_id, odontologo_id, presupuesto_id, fecha_hora_inicio, fecha_hora_fin,
+             estado, motivo,
+             pacientes(nombres, apellidos, celular),
+             odontologos(nombres, apellidos),
+             actualizado:usuarios!actualizado_por(nombres, apellidos)`)
+    .gte("fecha_hora_inicio", inicio.toISOString())
+    .lt("fecha_hora_inicio", fin.toISOString())
+    .order("fecha_hora_inicio");
+  if ($("profesional").value) q = q.eq("odontologo_id", $("profesional").value);
+
+  const { data, error } = await q;
+  if (error) { $("error").textContent = "Error al cargar citas: " + error.message; return; }
+  citas = data;
+
+  // Saldo de presupuestos: total del presupuesto menos pagos confirmados
+  const ids = [...new Set(citas.map(c => c.presupuesto_id).filter(Boolean))];
+  presupuestos = {};
+  if (ids.length) {
+    const [{ data: pr }, { data: pg }] = await Promise.all([
+      supabase.from("presupuestos").select("id, total").in("id", ids),
+      supabase.from("pagos").select("presupuesto_id, monto").in("presupuesto_id", ids).eq("estado", "confirmado")
+    ]);
+    (pr || []).forEach(p => presupuestos[p.id] = { total: Number(p.total), pagado: 0 });
+    (pg || []).forEach(g => { if (presupuestos[g.presupuesto_id]) presupuestos[g.presupuesto_id].pagado += Number(g.monto); });
+  }
+  render();
+}
+
+// Situación según el saldo del presupuesto asociado a la cita
+function situacion(c){
+  const p = c.presupuesto_id ? presupuestos[c.presupuesto_id] : null;
+  if (!p) return { t:"No hay saldo", c:"s-no", i:"$" };
+  const saldo = p.total - p.pagado;
+  if (saldo > 0) return { t:"Deudas", c:"s-deuda", i:"⚠" };
+  if (saldo < 0) return { t:"Hay saldo a favor", c:"s-hay", i:"✓" };
+  return { t:"No hay saldo", c:"s-no", i:"$" };
+}
+
+// ---------- Render ----------
+function render(){
+  const act = estadosActivos();
+  const q = busqueda.toLowerCase();
+  const filas = citas.filter(c =>
+    act.includes(c.estado) && (!q || nombrePaciente(c).toLowerCase().includes(q)));
+
+  // Pacientes con más de una cita en el día
+  const conteo = {};
+  citas.forEach(c => conteo[c.paciente_id] = (conteo[c.paciente_id] || 0) + 1);
+
+  $("cuerpo").innerHTML = filas.map(c => {
+    const s = situacion(c);
+    const rojo = c.estado === "no_asistio" || c.estado === "cancelada";
+    const colorBarra = rojo ? "var(--red)" : "var(--blue)";
+    const doc = c.odontologos ? `Dr(a). ${c.odontologos.nombres} ${c.odontologos.apellidos}` : "Sin asignar";
+    const quien = c.actualizado ? `${c.actualizado.nombres} ${c.actualizado.apellidos}` : "";
+    return `<tr>
+      <td class="hora"><div class="slot ${rojo?"red":""}">${hora(c.fecha_hora_inicio)}<small>↓</small>${c.fecha_hora_fin ? hora(c.fecha_hora_fin) : "—"}</div></td>
+      <td class="p"><span class="acc" style="background:${colorBarra}"></span>
+        <a class="pname" href="presupuesto.html?paciente=${c.paciente_id}">📍 ${esc(nombrePaciente(c))}</a>
+        ${conteo[c.paciente_id] > 1 ? '<div class="multi">▦ Múltiples citas hoy</div>' : ""}
+        <div class="phone">📱 ${esc(c.pacientes?.celular ?? "—")}</div></td>
+      <td class="doc">${esc(doc)}</td>
+      <td class="estado">
+        <select data-cita="${c.id}" data-estado="${c.estado}">
+          ${Object.entries(ESTADOS).map(([k,v]) => `<option value="${k}" ${k===c.estado?"selected":""}>${v}</option>`).join("")}
+        </select>
+        <div class="resp">${esc(quien)}</div></td>
+      <td><span class="sit ${s.c}">${s.i} ${s.t}</span></td>
+    </tr>`;
+  }).join("");
+
+  $("vacio").style.display = filas.length ? "none" : "block";
+  $("contador").textContent = citas.length + " Citas";
+  const anul = citas.filter(c => c.estado === "cancelada").length;
+  $("anulaciones").textContent = `⚠ ${anul} anulaciones`;
+}
+
+// Cambiar estado: actualiza citas y registra el cambio en citas_historial
+$("cuerpo").addEventListener("change", async (e) => {
+  const sel = e.target.closest("select[data-cita]");
+  if (!sel) return;
+  const id = sel.dataset.cita, anterior = sel.dataset.estado, nuevo = sel.value;
+  const { error } = await supabase.from("citas")
+    .update({ estado: nuevo, actualizado_por: uid }).eq("id", id);
+  if (error) { alert("No se pudo cambiar el estado: " + error.message); cargar(); return; }
+  await supabase.from("citas_historial").insert({
+    cita_id: id, usuario_id: uid, accion: "actualizacion",
+    campo_modificado: "estado", valor_anterior: anterior, valor_nuevo: nuevo
+  });
+  cargar();
+});
+
+$("buscarPaciente").addEventListener("input", (e) => { busqueda = e.target.value; render(); });
+$("buscadorGlobal").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { busqueda = e.target.value; $("buscarPaciente").value = busqueda; render(); }
+});
+$("profesional").addEventListener("change", cargar);
+
+// Recarga automática tras 40 s sin actividad
+["mousemove","keydown","click"].forEach(ev => document.addEventListener(ev, () => ultimaActividad = Date.now()));
+setInterval(() => {
+  if ($("autoRefresh").checked && Date.now() - ultimaActividad >= 40000) {
+    ultimaActividad = Date.now(); cargar();
+  }
+}, 5000);
+
+// ---------- Inicio ----------
+async function iniciar(){
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) { location.href = "index.html"; return; }
+  uid = session.user.id;
+
+  const [{ data: usr }, { data: ods }] = await Promise.all([
+    supabase.from("usuarios").select("nombres").eq("id", uid).single(),
+    supabase.from("odontologos").select("id, nombres, apellidos").eq("activo", true).order("apellidos")
+  ]);
+  $("usuarioNombre").textContent = (usr?.nombres ?? "Usuario").toUpperCase();
+  $("profesional").insertAdjacentHTML("beforeend",
+    (ods || []).map(o => `<option value="${o.id}">${esc(o.apellidos)} ${esc(o.nombres)}</option>`).join(""));
+
+  crearFiltros();
+  mostrarFecha();
+  cargar();
+}
+iniciar();
+</script>
+</body>
+</html>
