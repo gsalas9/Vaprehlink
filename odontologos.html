@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Odontólogos</title>
+<style>
+  body{font-family:Arial,sans-serif;margin:24px;color:#333}
+  h2{margin-top:24px}
+  form{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-width:700px;margin-bottom:12px}
+  label{display:flex;flex-direction:column;font-size:13px;gap:4px}
+  input,select,button{padding:8px;font-size:14px;font-family:inherit}
+  button{background:#0a6fe0;color:#fff;border:0;border-radius:4px;cursor:pointer;width:fit-content}
+  button.sec{background:#fff;color:#0a6fe0;border:1px solid #0a6fe0}
+  table{border-collapse:collapse;width:100%;margin-top:20px}
+  th,td{border-bottom:1px solid #ddd;padding:8px;text-align:left;font-size:14px}
+  .full{grid-column:1/-1}
+  #msg{font-weight:600;min-height:20px;margin-top:12px}
+</style>
+</head>
+<body>
+
+<h2>Registrar odontólogo</h2>
+<form id="form">
+  <label>Nombres<input name="nombres" required></label>
+  <label>Apellidos<input name="apellidos" required></label>
+  <label>Especialidad<input name="especialidad"></label>
+  <label>Colegiatura<input name="colegiatura"></label>
+  <label class="full">Cuenta de acceso (opcional)
+    <select name="usuario_id" id="selectUsuario">
+      <option value="">Sin cuenta de acceso</option>
+    </select>
+  </label>
+  <div class="full"><button>Guardar odontólogo</button></div>
+</form>
+<div id="msg"></div>
+
+<table>
+  <thead><tr><th>Nombre</th><th>Especialidad</th><th>Colegiatura</th><th>Cuenta</th><th>Activo</th><th></th></tr></thead>
+  <tbody id="lista"></tbody>
+</table>
+
+<script type="module">
+import { supabase } from "../js/supabase.js";
+
+const msg = document.getElementById("msg");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
+  (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function cargar() {
+  const [{ data: odontologos, error: e1 }, { data: usuarios, error: e2 }] = await Promise.all([
+    supabase.from("odontologos").select("*, usuarios(email)").order("apellidos"),
+    supabase.from("usuarios").select("id, nombres, apellidos, email").order("apellidos"),
+  ]);
+  if (e1 || e2) { msg.textContent = "Error: " + (e1 ?? e2).message; return; }
+
+  // Solo se ofrecen usuarios que aún no tienen odontólogo asociado
+  const vinculados = new Set(odontologos.map((o) => o.usuario_id).filter(Boolean));
+  const disponibles = usuarios.filter((u) => !vinculados.has(u.id));
+  document.getElementById("selectUsuario").innerHTML =
+    `<option value="">Sin cuenta de acceso</option>` +
+    disponibles.map((u) => `<option value="${esc(u.id)}">${esc(u.apellidos)} ${esc(u.nombres)} (${esc(u.email)})</option>`).join("");
+
+  document.getElementById("lista").innerHTML = odontologos.map((o) => `
+    <tr>
+      <td>${esc(o.nombres)} ${esc(o.apellidos)}</td>
+      <td>${esc(o.especialidad)}</td>
+      <td>${esc(o.colegiatura)}</td>
+      <td>${esc(o.usuarios?.email ?? "—")}</td>
+      <td>${o.activo ? "Sí" : "No"}</td>
+      <td><button class="sec" data-id="${esc(o.id)}" data-activo="${o.activo}">
+        ${o.activo ? "Desactivar" : "Activar"}</button></td>
+    </tr>`).join("");
+}
+
+document.getElementById("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const d = Object.fromEntries(new FormData(e.target));
+  const fila = {
+    nombres: d.nombres,
+    apellidos: d.apellidos,
+    especialidad: d.especialidad || null,
+    colegiatura: d.colegiatura || null,
+    usuario_id: d.usuario_id || null,
+  };
+  const { error } = await supabase.from("odontologos").insert(fila);
+  if (error) { msg.textContent = "Error: " + error.message; return; }
+  msg.textContent = "Odontólogo guardado.";
+  e.target.reset();
+  cargar();
+});
+
+document.getElementById("lista").addEventListener("click", async (e) => {
+  const btn = e.target.closest("button[data-id]");
+  if (!btn) return;
+  const { error } = await supabase.from("odontologos")
+    .update({ activo: btn.dataset.activo !== "true" })
+    .eq("id", btn.dataset.id);
+  if (error) { msg.textContent = "Error: " + error.message; return; }
+  cargar();
+});
+
+cargar();
+</script>
+</body>
+</html>
