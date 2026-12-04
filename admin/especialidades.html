@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Categorías de prestaciones</title>
+<style>
+  body{font-family:Arial,sans-serif;background:#f2f2f2;margin:0;padding:24px;color:#333}
+  .card{background:#fff;border:1px solid #ddd;border-radius:4px;max-width:900px;margin:0 auto}
+  .cabecera{display:flex;align-items:center;height:50px;border-bottom:1px solid #ddd;padding:0 12px}
+  .titulo{font-size:15px;color:#555;margin-right:12px}
+  .tab{padding:14px 16px;cursor:pointer;color:#555;font-size:14px;border-bottom:3px solid transparent}
+  .tab.activa{background:#e8e8e8;border-bottom-color:#bbb}
+  .spacer{flex:1}
+  .btn{padding:6px 12px;border:1px solid #ccc;background:#f8f8f8;border-radius:3px;cursor:pointer;font-size:13px;color:#333}
+  .btn:hover{background:#eee}
+  .btn-verde{background:#5cb85c;border-color:#4cae4c;color:#fff;padding:8px 14px;font-size:14px}
+  .btn-verde:hover{background:#4cae4c}
+  table{width:100%;border-collapse:collapse;margin-top:6px}
+  th{text-align:left;padding:12px 16px;font-size:14px;font-weight:600}
+  td{padding:12px 16px;border-top:1px solid #eee;font-size:14px;vertical-align:middle}
+  td.acc{white-space:nowrap}
+  td.acc .btn{margin-right:6px}
+  .form{padding:16px;background:#fafafa;border-bottom:1px solid #ddd;display:none}
+  .form.visible{display:block}
+  .form label{display:block;font-size:13px;margin-bottom:10px}
+  .form input,.form textarea{width:100%;padding:8px;border:1px solid #ccc;border-radius:3px;font-size:14px;font-family:inherit;margin-top:4px;box-sizing:border-box}
+  .form .botones{display:flex;gap:8px;margin-top:6px}
+  .aviso{padding:10px 16px;color:#c00;font-size:14px;min-height:18px}
+  .vacio{text-align:center;color:#888;padding:24px}
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="cabecera">
+    <span class="titulo">⚕ Gestión de categorías de prestaciones</span>
+    <span class="tab activa" data-tab="activas">Habilitadas</span>
+    <span class="tab" data-tab="inactivas">Deshabilitadas</span>
+    <span class="spacer"></span>
+    <button class="btn btn-verde" id="btnNueva">+ Nueva categoría</button>
+  </div>
+
+  <div class="form" id="formulario">
+    <form id="form">
+      <label>Nombre
+        <input name="nombre" required maxlength="100">
+      </label>
+      <label>Descripción
+        <textarea name="descripcion" rows="2"></textarea>
+      </label>
+      <div class="botones">
+        <button class="btn btn-verde" type="submit">Guardar</button>
+        <button class="btn" type="button" id="btnCancelar">Cancelar</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="aviso" id="msg"></div>
+
+  <table>
+    <thead>
+      <tr><th style="width:70px">Id</th><th>Nombre</th><th>Descripción</th><th style="width:200px">Acciones</th></tr>
+    </thead>
+    <tbody id="lista"></tbody>
+  </table>
+</div>
+
+<script type="module">
+import { supabase } from "../js/supabase.js";
+
+const msg = document.getElementById("msg");
+const lista = document.getElementById("lista");
+const formulario = document.getElementById("formulario");
+const form = document.getElementById("form");
+
+let mostrarActivas = true;
+let editandoId = null;
+let filas = [];
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
+  (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function cargar() {
+  const { data, error } = await supabase
+    .from("categorias_prestaciones")
+    .select("*")
+    .eq("activo", mostrarActivas)
+    .order("id");
+  if (error) { msg.textContent = "Error: " + error.message; return; }
+  filas = data;
+  lista.innerHTML = data.length ? data.map((c) => `
+    <tr>
+      <td>${c.id}</td>
+      <td>${esc(c.nombre)}</td>
+      <td>${esc(c.descripcion)}</td>
+      <td class="acc">
+        <button class="btn" data-editar="${c.id}">Editar</button>
+        <button class="btn" data-cambiar="${c.id}" data-activo="${c.activo}">
+          ${c.activo ? "Deshabilitar" : "Habilitar"}</button>
+      </td>
+    </tr>`).join("")
+    : `<tr><td colspan="4" class="vacio">No hay categorías en esta lista.</td></tr>`;
+}
+
+// Pestañas
+document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
+  document.querySelectorAll(".tab").forEach((x) => x.classList.remove("activa"));
+  t.classList.add("activa");
+  mostrarActivas = t.dataset.tab === "activas";
+  ocultarFormulario();
+  msg.textContent = "";
+  cargar();
+}));
+
+// Formulario
+function mostrarFormulario(){ formulario.classList.add("visible"); form.nombre.focus(); }
+function ocultarFormulario(){ formulario.classList.remove("visible"); form.reset(); editandoId = null; }
+
+document.getElementById("btnNueva").addEventListener("click", () => {
+  ocultarFormulario();
+  mostrarFormulario();
+});
+document.getElementById("btnCancelar").addEventListener("click", ocultarFormulario);
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const datos = {
+    nombre: form.nombre.value.trim(),
+    descripcion: form.descripcion.value.trim() || null,
+  };
+  const { error } = editandoId
+    ? await supabase.from("categorias_prestaciones").update(datos).eq("id", editandoId)
+    : await supabase.from("categorias_prestaciones").insert({ ...datos, activo: true });
+  if (error) { msg.textContent = "Error: " + error.message; return; }
+  msg.textContent = editandoId ? "Categoría actualizada." : "Categoría creada.";
+  ocultarFormulario();
+  cargar();
+});
+
+// Acciones de cada fila
+lista.addEventListener("click", async (e) => {
+  const editar = e.target.closest("[data-editar]");
+  if (editar) {
+    const fila = filas.find((f) => String(f.id) === editar.dataset.editar);
+    editandoId = fila.id;
+    form.nombre.value = fila.nombre;
+    form.descripcion.value = fila.descripcion ?? "";
+    mostrarFormulario();
+    return;
+  }
+  const cambiar = e.target.closest("[data-cambiar]");
+  if (cambiar) {
+    const nuevoEstado = cambiar.dataset.activo !== "true";
+    const { error } = await supabase.from("categorias_prestaciones")
+      .update({ activo: nuevoEstado }).eq("id", cambiar.dataset.cambiar);
+    if (error) { msg.textContent = "Error: " + error.message; return; }
+    msg.textContent = nuevoEstado ? "Categoría habilitada." : "Categoría deshabilitada.";
+    cargar();
+  }
+});
+
+cargar();
+</script>
+</body>
+</html>
