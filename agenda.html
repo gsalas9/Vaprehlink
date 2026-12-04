@@ -73,11 +73,7 @@ td.p{position:relative}
 </head>
 <body>
 
-<div class="topbar">
-  <input id="buscadorGlobal" placeholder="Busca pacientes por nombre o documento de ID">
-  <div class="sede">Sede - J.I. Bustamante ▾</div>
-  <div class="user" id="usuarioNombre">—</div>
-</div>
+<script type="module" src="./js/header.js"></script>
 <nav class="menu">
   <span class="active">Agenda</span><span>Pacientes</span><span>Cajas</span><span>Recaudación ▾</span>
   <div class="dropdown">
@@ -309,9 +305,7 @@ $("cuerpo").addEventListener("change", async (e) => {
 });
 
 $("buscarPaciente").addEventListener("input", (e) => { busqueda = e.target.value; render(); });
-$("buscadorGlobal").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") { busqueda = e.target.value; $("buscarPaciente").value = busqueda; render(); }
-});
+
 $("profesional").addEventListener("change", cargar);
 
 // Recarga automática tras 40 s sin actividad
@@ -331,8 +325,7 @@ async function iniciar(){
   const [{ data: usr }, { data: ods }] = await Promise.all([
     supabase.from("usuarios").select("nombres").eq("id", uid).single(),
     supabase.from("odontologos").select("id, nombres, apellidos").eq("activo", true).order("apellidos")
-  ]);
-  $("usuarioNombre").textContent = (usr?.nombres ?? "Usuario").toUpperCase();
+  ]);  
   $("profesional").insertAdjacentHTML("beforeend",
     (ods || []).map(o => `<option value="${o.id}">${esc(o.apellidos)} ${esc(o.nombres)}</option>`).join(""));
 
