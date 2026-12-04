@@ -1,4 +1,4 @@
-import { supabase } from "./supabase.js";
+eimport { supabase } from "./supabase.js";
 
 // Ajusta las rutas según la página desde la que se carga
 const enAdmin = location.pathname.includes("/admin/");
@@ -10,7 +10,7 @@ const ADMIN = [
   ["usuarios.html", "Usuarios"],
   ["laboratorios.html", "Laboratorios"],
   ["prestaciones.html", "Prestaciones"],
-  ["categorias_prestaciones.html", "Categorías de prestaciones"],
+  ["especialidades.html", "especialidades"],
 ];
 
 const enAdministracion = ADMIN.some(([f]) => actual === f);
