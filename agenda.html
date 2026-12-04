@@ -15,8 +15,13 @@ body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;colo
 .topbar .user{background:rgba(255,255,255,.2);border-radius:14px;padding:4px 12px}
 .menu{background:#fff;height:44px;display:flex;align-items:center;gap:26px;padding:0 20px;border-bottom:1px solid var(--line);color:var(--muted)}
 .menu .active{color:var(--blue);font-weight:600}
-  .menu-link{color:var(--muted);text-decoration:none}
-  .menu-link:hover{color:var(--blue)}
+  .dropdown{position:relative}
+.dd-btn{cursor:pointer;color:var(--muted)}
+.dd-menu{display:none;position:absolute;top:100%;left:0;background:#fff;border:1px solid var(--line);
+  border-radius:4px;min-width:180px;box-shadow:0 4px 10px rgba(0,0,0,.1);z-index:10;padding:6px 0}
+.dd-menu a{display:block;padding:8px 14px;color:var(--text);text-decoration:none;white-space:nowrap}
+.dd-menu a:hover{background:#eef4ff;color:var(--blue)}
+.dropdown:hover .dd-menu{display:block}
 .wrap{margin:32px auto;max-width:1220px;background:#fff;border:1px solid var(--line);border-radius:4px;min-height:600px;display:flex;flex-direction:column}
 .head{display:flex;align-items:center;border-bottom:1px solid var(--line);height:52px;padding-left:16px;gap:10px}
 .head h2{font-weight:400;font-size:20px;color:var(--muted);margin:0 6px 0 0}
@@ -75,9 +80,15 @@ td.p{position:relative}
 </div>
 <nav class="menu">
   <span class="active">Agenda</span><span>Pacientes</span><span>Cajas</span><span>Recaudación ▾</span>
-  <a href="admin/odontologos.html" class="menu-link">Odontólogos</a>
-  <a href="admin/usuarios.html" class="menu-link">Usuarios</a>
-  <a href="admin/laboratorios.html" class="menu-link">Laboratorios</a>
+  <div class="dropdown">
+    <span class="dd-btn">Administración ▾</span>
+    <div class="dd-menu">
+      <a href="admin/odontologos.html">Odontólogos</a>
+      <a href="admin/usuarios.html">Usuarios</a>
+      <a href="admin/laboratorios.html">Laboratorios</a>
+      <a href="admin/prestaciones.html">Prestaciones</a>
+    </div>
+  </div>
   <span>Reportes ▾</span><span>CRM ▾</span>
 </nav>
 
