@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Usuarios</title>
+<style>
+  body{font-family:Arial,sans-serif;margin:24px;color:#333}
+  h2{margin-top:24px}
+  form{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-width:700px;margin-bottom:12px}
+  label{display:flex;flex-direction:column;font-size:13px;gap:4px}
+  input,select,button{padding:8px;font-size:14px;font-family:inherit}
+  button{background:#0a6fe0;color:#fff;border:0;border-radius:4px;cursor:pointer;width:fit-content}
+  table{border-collapse:collapse;width:100%;margin-top:20px}
+  th,td{border-bottom:1px solid #ddd;padding:8px;text-align:left;font-size:14px}
+  .full{grid-column:1/-1}
+  #msg{font-weight:600;min-height:20px;margin-top:12px}
+</style>
+</head>
+<body>
+
+<h2>Crear usuario</h2>
+<form id="form">
+  <label>Nombres<input name="nombres" required></label>
+  <label>Apellidos<input name="apellidos" required></label>
+  <label>Correo<input name="email" type="email" required></label>
+  <label>Contraseña temporal<input name="password" type="password" minlength="8" required></label>
+  <label class="full">Rol
+    <select name="rol">
+      <option value="recepcion">Recepción</option>
+      <option value="asistente">Asistente</option>
+      <option value="odontologo">Odontólogo</option>
+      <option value="administrador">Administrador</option>
+    </select>
+  </label>
+  <div class="full"><button>Crear usuario</button></div>
+</form>
+<div id="msg"></div>
+
+<table>
+  <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Activo</th></tr></thead>
+  <tbody id="lista"></tbody>
+</table>
+
+<script type="module">
+import { supabase } from "../js/supabase.js";
+
+const msg = document.getElementById("msg");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
+  (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function cargar() {
+  const { data, error } = await supabase
+    .from("usuarios").select("*").order("apellidos");
+  if (error) { msg.textContent = "Error: " + error.message; return; }
+  document.getElementById("lista").innerHTML = data.map((u) => `
+    <tr>
+      <td>${esc(u.nombres)} ${esc(u.apellidos)}</td>
+      <td>${esc(u.email)}</td>
+      <td>${esc(u.rol)}</td>
+      <td>${u.activo ? "Sí" : "No"}</td>
+    </tr>`).join("");
+}
+
+document.getElementById("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const datos = Object.fromEntries(new FormData(e.target));
+  msg.textContent = "Creando usuario...";
+
+  const { data, error } = await supabase.functions.invoke("crear-usuario", { body: datos });
+  if (error || data?.error) {
+    msg.textContent = "Error: " + (data?.error ?? error.message);
+    return;
+  }
+  msg.textContent = "Usuario creado correctamente.";
+  e.target.reset();
+  cargar();
+});
+
+cargar();
+</script>
+</body>
+</html>
