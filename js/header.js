@@ -10,7 +10,7 @@ const ADMIN = [
   ["usuarios.html", "Usuarios"],
   ["laboratorios.html", "Laboratorios"],
   ["prestaciones.html", "Prestaciones"],
-  ["especialides.html", "Especialidades"],
+  ["especialidades.html", "Especialidades"],
 ];
 
 const enAdministracion = ADMIN.some(([f]) => actual === f);
