@@ -71,12 +71,19 @@ const escHtml = (s) => String(s ?? "").replace(/[&<>"']/g,
   (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 const panel = document.createElement("div");
-panel.style.cssText = "position:fixed;top:48px;left:50%;transform:translateX(-50%);background:#fff;color:#333;" +
+panel.style.cssText = "position:fixed;background:#fff;color:#333;" +
   "border:1px solid #dfe3e8;border-radius:4px;box-shadow:0 4px 10px rgba(0,0,0,.15);z-index:100;" +
   "min-width:340px;max-height:320px;overflow:auto;display:none";
 document.body.appendChild(panel);
 
-const mostrarPanel = (html) => { panel.innerHTML = html; panel.style.display = "block"; };
+const mostrarPanel = (html) => {
+  const r = inputBuscar.getBoundingClientRect();
+  panel.style.top = r.bottom + 2 + "px";
+  panel.style.left = r.left + "px";
+  panel.style.width = Math.max(r.width, 340) + "px";
+  panel.innerHTML = html;
+  panel.style.display = "block";
+};
 const cerrarPanel = () => { panel.style.display = "none"; };
 
 async function buscarPaciente(texto) {
