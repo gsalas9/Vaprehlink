@@ -1,4 +1,4 @@
-eimport { supabase } from "./supabase.js";
+import { supabase } from "./supabase.js";
 
 // Ajusta las rutas según la página desde la que se carga
 const enAdmin = location.pathname.includes("/admin/");
@@ -10,7 +10,7 @@ const ADMIN = [
   ["usuarios.html", "Usuarios"],
   ["laboratorios.html", "Laboratorios"],
   ["prestaciones.html", "Prestaciones"],
-  ["especialidades.html", "especialidades"],
+  ["especialides.html", "Especialidades"],
 ];
 
 const enAdministracion = ADMIN.some(([f]) => actual === f);
@@ -29,13 +29,21 @@ const css = `
 .dd-btn{cursor:pointer}
 .dd.on .dd-btn{color:#1b8ccf;font-weight:600}
 .dd-menu{display:none;position:absolute;top:100%;left:0;background:#fff;border:1px solid #dfe3e8;border-radius:4px;min-width:230px;box-shadow:0 4px 10px rgba(0,0,0,.1);padding:6px 0}
-.dd-menu a{display:block;padding:8px 14px;color:#333}
+.dd-menu a{display:block;padding:8px 14px;color:#333;white-space:nowrap}
 .dd-menu a:hover{background:#eef4ff;color:#1b8ccf}
 .dd:hover .dd-menu{display:block}
 `;
 document.head.insertAdjacentHTML("beforeend", `<style>${css}</style>`);
 
-document.body.insertAdjacentHTML("afterbegin", `
+// Usa <div id="header"> si existe en la página; si no, lo crea al inicio del body
+let cont = document.getElementById("header");
+if (!cont) {
+  cont = document.createElement("div");
+  cont.id = "header";
+  document.body.prepend(cont);
+}
+
+cont.innerHTML = `
 <div class="hdr-top">
   <span class="hdr-sede">Sede - J.I. Bustamante ▾</span>
   <span class="hdr-sp"></span>
@@ -53,7 +61,7 @@ document.body.insertAdjacentHTML("afterbegin", `
   </div>
   <span>Reportes ▾</span>
   <span>CRM ▾</span>
-</nav>`);
+</nav>`;
 
 document.getElementById("hdrSalir").onclick = async () => {
   await supabase.auth.signOut();
@@ -69,3 +77,4 @@ document.getElementById("hdrSalir").onclick = async () => {
   document.getElementById("hdrUsuario").textContent =
     (data?.nombres ?? session.user.email).toUpperCase();
 })();
+
