@@ -83,11 +83,13 @@ async function buscarPaciente(texto) {
   const palabras = texto.toLowerCase().split(/\s+/).filter(Boolean);
   if (!palabras.length) return;
   const primera = palabras[0].replace(/[,()]/g, "");
+  const id = ++solicitud;
 
   const { data, error } = await supabase.from("pacientes")
     .select("id, nombres, apellidos, numero_documento")
     .or(`nombres.ilike.%${primera}%,apellidos.ilike.%${primera}%,numero_documento.ilike.%${primera}%`)
     .limit(30);
+  if (id !== solicitud) return;
   if (error) return mostrarPanel(`<div style="padding:10px;color:#c00">Error: ${escHtml(error.message)}</div>`);
 
   // Si escribió varias palabras (por ejemplo nombre y apellido), todas deben coincidir
@@ -96,18 +98,28 @@ async function buscarPaciente(texto) {
 
   if (!lista.length) return mostrarPanel(`<div style="padding:10px">Sin resultados para "${escHtml(texto)}"</div>`);
 
-  // Un solo resultado: abre directamente su presupuesto
-  if (lista.length === 1) { location.href = raiz + "presupuesto.html?paciente=" + lista[0].id; return; }
-
   mostrarPanel(lista.map((p) =>
     `<a href="${raiz}presupuesto.html?paciente=${p.id}" style="display:block;padding:8px 12px;color:#333;text-decoration:none;border-bottom:1px solid #eee">` +
     `${escHtml(p.nombres)} ${escHtml(p.apellidos)} <span style="color:#888;font-size:12px">${escHtml(p.numero_documento)}</span></a>`
   ).join(""));
 }
 
+let temporizador = null;
+let solicitud = 0;
+
+inputBuscar.addEventListener("input", () => {
+  clearTimeout(temporizador);
+  const texto = inputBuscar.value.trim();
+  if (!texto) { solicitud++; cerrarPanel(); return; }
+  temporizador = setTimeout(() => buscarPaciente(texto), 250);
+});
+
 inputBuscar.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") buscarPaciente(inputBuscar.value.trim());
-  if (e.key === "Escape") cerrarPanel();
+  if (e.key === "Escape") return cerrarPanel();
+  if (e.key === "Enter") {
+    const primero = panel.querySelector("a");
+    if (primero) location.href = primero.href;
+  }
 });
 document.addEventListener("click", (e) => {
   if (e.target !== inputBuscar && !panel.contains(e.target)) cerrarPanel();
