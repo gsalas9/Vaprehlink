@@ -10,7 +10,7 @@ const ADMIN = [
   ["usuarios.html", "Usuarios"],
   ["laboratorios.html", "Laboratorios"],
   ["prestaciones.html", "Prestaciones"],
-  ["especialidades.html", "Especialidades"],
+  ["categorias_prestaciones.html", "Categorías de prestaciones"],
 ];
 
 const enAdministracion = ADMIN.some(([f]) => actual === f);
@@ -20,6 +20,7 @@ const enlace = (f, texto) =>
 const css = `
 .hdr-top{background:#1b8ccf;color:#fff;height:48px;display:flex;align-items:center;gap:16px;padding:0 16px;font-family:"Segoe UI",Roboto,Arial,sans-serif;font-size:14px}
 .hdr-sp{flex:1}
+.hdr-top input{flex:0 1 380px;height:32px;border:0;border-radius:4px;padding:0 10px;font-size:13px;font-family:inherit}
 .hdr-sede{font-weight:600}
 .hdr-top button{background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:14px;padding:4px 12px;cursor:pointer}
 .hdr-menu{background:#fff;height:44px;display:flex;align-items:center;gap:26px;padding:0 20px;border-bottom:1px solid #dfe3e8;font-family:"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;color:#6b7280;position:relative;z-index:50}
@@ -46,6 +47,7 @@ if (!cont) {
 cont.innerHTML = `
 <div class="hdr-top">
   <span class="hdr-sede">Sede - J.I. Bustamante ▾</span>
+  <input id="hdrBuscar" placeholder="Busca pacientes por nombre o documento de ID">
   <span class="hdr-sp"></span>
   <span id="hdrUsuario">—</span>
   <button id="hdrSalir">Salir</button>
@@ -63,6 +65,54 @@ cont.innerHTML = `
   <span>CRM ▾</span>
 </nav>`;
 
+// Buscador: busca pacientes por nombre o documento y abre su último presupuesto
+const inputBuscar = document.getElementById("hdrBuscar");
+const escHtml = (s) => String(s ?? "").replace(/[&<>"']/g,
+  (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+const panel = document.createElement("div");
+panel.style.cssText = "position:fixed;top:48px;left:50%;transform:translateX(-50%);background:#fff;color:#333;" +
+  "border:1px solid #dfe3e8;border-radius:4px;box-shadow:0 4px 10px rgba(0,0,0,.15);z-index:100;" +
+  "min-width:340px;max-height:320px;overflow:auto;display:none";
+document.body.appendChild(panel);
+
+const mostrarPanel = (html) => { panel.innerHTML = html; panel.style.display = "block"; };
+const cerrarPanel = () => { panel.style.display = "none"; };
+
+async function buscarPaciente(texto) {
+  const palabras = texto.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!palabras.length) return;
+  const primera = palabras[0].replace(/[,()]/g, "");
+
+  const { data, error } = await supabase.from("pacientes")
+    .select("id, nombres, apellidos, numero_documento")
+    .or(`nombres.ilike.%${primera}%,apellidos.ilike.%${primera}%,numero_documento.ilike.%${primera}%`)
+    .limit(30);
+  if (error) return mostrarPanel(`<div style="padding:10px;color:#c00">Error: ${escHtml(error.message)}</div>`);
+
+  // Si escribió varias palabras (por ejemplo nombre y apellido), todas deben coincidir
+  const lista = (data || []).filter((p) =>
+    palabras.every((w) => `${p.nombres} ${p.apellidos} ${p.numero_documento ?? ""}`.toLowerCase().includes(w)));
+
+  if (!lista.length) return mostrarPanel(`<div style="padding:10px">Sin resultados para "${escHtml(texto)}"</div>`);
+
+  // Un solo resultado: abre directamente su presupuesto
+  if (lista.length === 1) { location.href = raiz + "presupuesto.html?paciente=" + lista[0].id; return; }
+
+  mostrarPanel(lista.map((p) =>
+    `<a href="${raiz}presupuesto.html?paciente=${p.id}" style="display:block;padding:8px 12px;color:#333;text-decoration:none;border-bottom:1px solid #eee">` +
+    `${escHtml(p.nombres)} ${escHtml(p.apellidos)} <span style="color:#888;font-size:12px">${escHtml(p.numero_documento)}</span></a>`
+  ).join(""));
+}
+
+inputBuscar.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") buscarPaciente(inputBuscar.value.trim());
+  if (e.key === "Escape") cerrarPanel();
+});
+document.addEventListener("click", (e) => {
+  if (e.target !== inputBuscar && !panel.contains(e.target)) cerrarPanel();
+});
+
 document.getElementById("hdrSalir").onclick = async () => {
   await supabase.auth.signOut();
   location.href = raiz + "index.html";
@@ -77,4 +127,3 @@ document.getElementById("hdrSalir").onclick = async () => {
   document.getElementById("hdrUsuario").textContent =
     (data?.nombres ?? session.user.email).toUpperCase();
 })();
-
