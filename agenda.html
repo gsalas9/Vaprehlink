@@ -309,10 +309,8 @@ async function iniciar(){
   if (!session) { location.href = "index.html"; return; }
   uid = session.user.id;
 
-  const [{ data: usr }, { data: ods }] = await Promise.all([
-    supabase.from("usuarios").select("nombres").eq("id", uid).single(),
-    supabase.from("odontologos").select("id, nombres, apellidos").eq("activo", true).order("apellidos")
-  ]);  
+  const { data: ods } = await supabase.from("odontologos")
+    .select("id, nombres, apellidos").eq("activo", true).order("apellidos");  
   $("profesional").insertAdjacentHTML("beforeend",
     (ods || []).map(o => `<option value="${o.id}">${esc(o.apellidos)} ${esc(o.nombres)}</option>`).join(""));
 
