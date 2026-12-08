@@ -260,7 +260,7 @@ async function cargarDeSupabase(){
 async function cargarDeR2(){
   const anio = fecha.slice(0, 4);
   if (!cacheAnios[anio]) {
-    const res = await fetch(`${R2_BASE}/citas/${anio}.json`);
+    const res = await fetch(`${R2_BASE}/citas/citas${anio.slice(2)}.json`);
     if (res.status === 404) { cacheAnios[anio] = []; }
     else if (!res.ok) throw new Error(`R2 respondió ${res.status}`);
     else cacheAnios[anio] = await res.json();
