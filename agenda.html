@@ -73,7 +73,24 @@ td.p{position:relative}
 </head>
 <body>
 
-<script type="module" src="./js/header.js"></script>
+<div class="topbar">
+  <input id="buscadorGlobal" placeholder="Busca pacientes por nombre o documento de ID">
+  <div class="sede">Sede - J.I. Bustamante ▾</div>
+  <div class="user" id="usuarioNombre">—</div>
+</div>
+<nav class="menu">
+  <span class="active">Agenda</span><span>Pacientes</span><span>Cajas</span><span>Recaudación ▾</span>
+  <div class="dropdown">
+    <span class="dd-btn">Administración ▾</span>
+    <div class="dd-menu">
+      <a href="admin/odontologos.html">Odontólogos</a>
+      <a href="admin/usuarios.html">Usuarios</a>
+      <a href="admin/laboratorios.html">Laboratorios</a>
+      <a href="admin/prestaciones.html">Prestaciones</a>
+    </div>
+  </div>
+  <span>Reportes ▾</span><span>CRM ▾</span>
+</nav>
 
 <div class="wrap">
   <div class="head">
@@ -192,8 +209,22 @@ $("anulaciones").onclick = () => {
 };
 
 // ---------- Carga de datos ----------
+const ANIO_ACTUAL = new Date().toLocaleDateString("en-CA", { timeZone: ZONA }).slice(0, 4);
+const R2_BASE = "https://pub-XXXXXXXX.r2.dev"; // <- pon aquí la URL pública de tu bucket R2
+const cacheAnios = {};
+
 async function cargar(){
   $("error").textContent = "";
+  try {
+    if (fecha.slice(0, 4) === ANIO_ACTUAL) await cargarDeSupabase();
+    else await cargarDeR2();
+    render();
+  } catch (e) {
+    $("error").textContent = "Error al cargar citas: " + e.message;
+  }
+}
+
+async function cargarDeSupabase(){
   // Rango del día en hora de Lima (Perú no usa horario de verano)
   const inicio = new Date(`${fecha}T00:00:00-05:00`);
   const fin = new Date(inicio.getTime() + 86400000);
@@ -210,7 +241,7 @@ async function cargar(){
   if ($("profesional").value) q = q.eq("odontologo_id", $("profesional").value);
 
   const { data, error } = await q;
-  if (error) { $("error").textContent = "Error al cargar citas: " + error.message; return; }
+  if (error) throw error;
   citas = data;
 
   // Saldo de presupuestos: total del presupuesto menos pagos confirmados
@@ -224,7 +255,54 @@ async function cargar(){
     (pr || []).forEach(p => presupuestos[p.id] = { total: Number(p.total), pagado: 0 });
     (pg || []).forEach(g => { if (presupuestos[g.presupuesto_id]) presupuestos[g.presupuesto_id].pagado += Number(g.monto); });
   }
-  render();
+}
+
+async function cargarDeR2(){
+  const anio = fecha.slice(0, 4);
+  if (!cacheAnios[anio]) {
+    const res = await fetch(`${R2_BASE}/citas/${anio}.json`);
+    if (res.status === 404) { cacheAnios[anio] = []; }
+    else if (!res.ok) throw new Error(`R2 respondió ${res.status}`);
+    else cacheAnios[anio] = await res.json();
+  }
+  citas = cacheAnios[anio].filter(c => c.fecha_cita === fecha).map(mapearR2);
+  presupuestos = {};
+}
+
+// Transforma una fila del JSON de R2 a la forma que usa la app
+const ESTADO_R2 = {
+  "Atendido": "atendida",
+  "Cambio de fecha": "reprogramada",
+  "Reprogramado": "reprogramada",
+  "Anulado": "cancelada",
+  "No asiste": "no_asistio",
+  "No confirmado": "programada",
+  "Confirmado por teléfono": "confirmada",
+  "Notificado por WhatsApp": "confirmada",
+  "En sala de espera": "en_espera",
+  "Paciente Deshabilitado": "cancelada",
+  "Agenda Online": "programada"
+};
+
+function mapearR2(c){
+  return {
+    id: `r2-${c.id_cita}`,
+    origen: "r2",
+    paciente_id: c.id_paciente,
+    odontologo_id: null,
+    presupuesto_id: null,
+    fecha_hora_inicio: `${c.fecha_cita}T${c.hora_inicio}-05:00`,
+    fecha_hora_fin: c.hora_fin ? `${c.fecha_cita}T${c.hora_fin}-05:00` : null,
+    estado: ESTADO_R2[c.estado_cita] ?? "programada",
+    motivo: c.motivo_atencion,
+    pacientes: {
+      nombres: c.paciente_nombre,
+      apellidos: c.paciente_apellidos,
+      celular: c.celular || c.telefono
+    },
+    odontologos: { nombres: c.profesional_nombre, apellidos: c.profesional_apellidos },
+    actualizado: null
+  };
 }
 
 // Situación según el saldo del presupuesto asociado a la cita
@@ -262,7 +340,7 @@ function render(){
         <div class="phone">📱 ${esc(c.pacientes?.celular ?? "—")}</div></td>
       <td class="doc">${esc(doc)}</td>
       <td class="estado">
-        <select data-cita="${c.id}" data-estado="${c.estado}">
+        <select data-cita="${c.id}" data-estado="${c.estado}" ${c.origen === "r2" ? "disabled" : ""}>
           ${Object.entries(ESTADOS).map(([k,v]) => `<option value="${k}" ${k===c.estado?"selected":""}>${v}</option>`).join("")}
         </select>
         <div class="resp">${esc(quien)}</div></td>
@@ -292,7 +370,9 @@ $("cuerpo").addEventListener("change", async (e) => {
 });
 
 $("buscarPaciente").addEventListener("input", (e) => { busqueda = e.target.value; render(); });
-
+$("buscadorGlobal").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { busqueda = e.target.value; $("buscarPaciente").value = busqueda; render(); }
+});
 $("profesional").addEventListener("change", cargar);
 
 // Recarga automática tras 40 s sin actividad
@@ -309,8 +389,11 @@ async function iniciar(){
   if (!session) { location.href = "index.html"; return; }
   uid = session.user.id;
 
-  const { data: ods } = await supabase.from("odontologos")
-    .select("id, nombres, apellidos").eq("activo", true).order("apellidos");  
+  const [{ data: usr }, { data: ods }] = await Promise.all([
+    supabase.from("usuarios").select("nombres").eq("id", uid).single(),
+    supabase.from("odontologos").select("id, nombres, apellidos").eq("activo", true).order("apellidos")
+  ]);
+  $("usuarioNombre").textContent = (usr?.nombres ?? "Usuario").toUpperCase();
   $("profesional").insertAdjacentHTML("beforeend",
     (ods || []).map(o => `<option value="${o.id}">${esc(o.apellidos)} ${esc(o.nombres)}</option>`).join(""));
 
@@ -322,3 +405,4 @@ iniciar();
 </script>
 </body>
 </html>
+
