@@ -483,7 +483,8 @@ function abrirWhatsApp(id){
   const dow = new Date(ymd + "T12:00:00Z").getUTCDay();
   const fechaTxt = `${DIAS_L[dow]} ${Number(ymd.slice(8))} de ${MESES[Number(ymd.slice(5,7)) - 1].toLowerCase()}`;
   const doctor = c.odontologos ? `Dr(a). ${c.odontologos.nombres} ${c.odontologos.apellidos}` : "nuestro equipo";
-  const texto = `Hola ${c.pacientes?.nombres ?? ""}, te escribimos de Clínica Vapreh para confirmar tu cita del ` +
+  const paciente = `${c.pacientes?.nombres ?? ""} ${c.pacientes?.apellidos ?? ""}`.trim();
+  const texto = `Hola ${paciente}, te escribimos de Clínica Vapreh para confirmar tu cita del ` +
     `${fechaTxt} a las ${hora(c.fecha_hora_inicio)} con ${doctor}. Esperamos tu respuesta.`;
   window.open(`https://wa.me/${numero}?text=${encodeURIComponent(texto)}`, "_blank");
 }
