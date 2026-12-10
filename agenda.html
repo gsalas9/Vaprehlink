@@ -173,8 +173,22 @@ $("btnSide").onclick = () => $("side").classList.toggle("oculto");
 $("btnBuscar").onclick = () => $("hdrBuscar")?.focus();
 
 // ---------- Carga de datos ----------
+const ANIO_ACTUAL = aYMD(new Date()).slice(0, 4);
+const R2_BASE = "https://pub-37f8a39c117247e19e0660b60e1259a9.r2.dev"; // <- URL pública de tu bucket R2
+const cacheAnios = {};
+
 async function cargar(){
   $("error").textContent = "";
+  try {
+    if (fecha.slice(0, 4) === ANIO_ACTUAL) await cargarDeSupabase();
+    else await cargarDeR2();
+    render();
+  } catch (e) {
+    $("error").textContent = "Error al cargar citas: " + e.message;
+  }
+}
+
+async function cargarDeSupabase(){
   const inicio = new Date(`${fecha}T00:00:00-05:00`);
   const fin = new Date(inicio.getTime() + 86400000);
   let q = supabase.from("citas")
@@ -188,7 +202,7 @@ async function cargar(){
   if ($("profesional").value) q = q.eq("odontologo_id", $("profesional").value);
 
   const { data, error } = await q;
-  if (error) { $("error").textContent = "Error al cargar citas: " + error.message; return; }
+  if (error) throw error;
   citas = data;
 
   // Saldo de presupuestos: total menos pagos confirmados
@@ -203,6 +217,50 @@ async function cargar(){
     (pg || []).forEach(g => { if (presup[g.presupuesto_id]) presup[g.presupuesto_id].pagado += Number(g.monto); });
   }
   render();
+}
+
+async function cargarDeR2(){
+  const anio = fecha.slice(0, 4);
+  if (!cacheAnios[anio]) {
+    const res = await fetch(`${R2_BASE}/citas/${anio}.json`);
+    if (res.status === 404) cacheAnios[anio] = [];
+    else if (!res.ok) throw new Error(`R2 respondió ${res.status}`);
+    else cacheAnios[anio] = await res.json();
+  }
+  citas = cacheAnios[anio].filter(c => c.fecha_cita === fecha).map(mapearR2);
+  presup = {};
+}
+
+// Estados de la base anterior (R2) a los estados de la nueva agenda
+const ESTADO_R2 = {
+  "Atendido": "atendida",
+  "Cambio de fecha": "reprogramada",
+  "Reprogramado": "reprogramada",
+  "Anulado": "cancelada",
+  "No asiste": "no_asistio",
+  "No confirmado": "programada",
+  "Confirmado por teléfono": "confirmada",
+  "Notificado por WhatsApp": "confirmada",
+  "En sala de espera": "en_espera",
+  "Paciente Deshabilitado": "cancelada",
+  "Agenda Online": "programada"
+};
+
+function mapearR2(c){
+  return {
+    id: `r2-${c.id_cita}`,
+    origen: "r2",
+    paciente_id: c.id_paciente,
+    odontologo_id: null,
+    presupuesto_id: null,
+    fecha_hora_inicio: `${c.fecha_cita}T${c.hora_inicio}-05:00`,
+    fecha_hora_fin: c.hora_fin ? `${c.fecha_cita}T${c.hora_fin}-05:00` : null,
+    estado: ESTADO_R2[c.estado_cita] ?? "programada",
+    motivo: c.motivo_atencion,
+    pacientes: { nombres: c.paciente_nombre, apellidos: c.paciente_apellidos, celular: c.celular || c.telefono },
+    odontologos: { nombres: c.profesional_nombre, apellidos: c.profesional_apellidos },
+    actualizado: null
+  };
 }
 
 function situacion(c){
@@ -248,18 +306,18 @@ function render(){
       <div class="pac">
         <span class="avatar">${esc((pac?.nombres || "?")[0].toUpperCase())}</span>
         <div>
-          <a class="pname" href="presupuesto.html?paciente=${c.paciente_id}">${esc(nombre)}</a>
+          ${c.origen === "r2" ? `<span class="pname">${esc(nombre)}</span>` : `<a class="pname" href="presupuesto.html?paciente=${c.paciente_id}">${esc(nombre)}</a>`}
           <div class="doc">${esc(doc)}</div>
           ${porPaciente[c.paciente_id] > 1 ? '<div class="multi">Múltiples citas hoy</div>' : ""}
         </div>
       </div>
       <div>${c.odontologos ? `<span class="dpill">Dr(a). ${esc(c.odontologos.apellidos)} ${esc(c.odontologos.nombres)}</span>` : '<span class="doc">Sin asignar</span>'}</div>
       <div>
-        <select class="est" data-cita="${c.id}" data-estado="${c.estado}" style="background:${e.bg}">${opciones}</select>
+        <select class="est" data-cita="${c.id}" data-estado="${c.estado}" style="background:${e.bg}" ${c.origen === "r2" ? "disabled" : ""}>${opciones}</select>
         <div class="resp">${esc(quien)}</div>
       </div>
       <div><span class="sit ${s.c}">${s.t}</span></div>
-      <div><a class="ic" href="presupuesto.html?paciente=${c.paciente_id}" title="Ver presupuesto">📍</a></div>
+      <div>${c.origen === "r2" ? "" : `<a class="ic" href="presupuesto.html?paciente=${c.paciente_id}" title="Ver presupuesto">📍</a>`}</div>
     </div>`;
   }).join("");
   $("vacio").style.display = filas.length ? "none" : "block";
