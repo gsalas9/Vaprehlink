@@ -207,7 +207,24 @@ select{width:100%;height:34px;border:1px solid #d1d5db;border-radius:6px;padding
         </div>
         <div class="grid2">
           <label>Teléfono móvil *<input id="nCel"></label>
-          <label>Dirección<input id="nDir"></label>
+          <label>Distrito *<select id="nDir">
+            <option value="">Seleccionar</option>
+            <option>Arequipa (Cercado)</option>
+            <option>Cayma</option>
+            <option>Characato</option>
+            <option>Hunter</option>
+            <option>J. L. B. y Rivero</option>
+            <option>Mariano Melgar</option>
+            <option>Paucarpata</option>
+            <option>Sabandía</option>
+            <option>Sachaca</option>
+            <option>Socabaya</option>
+            <option>Tiabaya</option>
+            <option>Yanahuara</option>
+            <option>Otro distrito</option>
+            <option>Otra ciudad</option>
+            <option>Extranjero</option>
+          </select></label>
         </div>
       </div>
 
@@ -621,11 +638,11 @@ $("etapa2").addEventListener("submit", async (e) => {
     if (wiz.nuevo) {
       const v = { n: $("nNombres").value.trim(), a: $("nApellidos").value.trim(), d: $("nDoc").value.trim(),
                   f: $("nNac").value, s: $("nSexo").value, c: $("nCel").value.trim() };
-      if (!v.n || !v.a || !v.d || !v.f || !v.s || !v.c) throw new Error("Completa los campos obligatorios (*).");
+      if (!v.n || !v.a || !v.d || !v.f || !v.s || !v.c || !$("nDir").value) throw new Error("Completa los campos obligatorios (*).");
       const { data: np, error: eNp } = await supabase.from("pacientes").insert({
         nombres: v.n, apellidos: v.a, tipo_documento: $("nTipo").value, numero_documento: v.d,
         fecha_nacimiento: v.f, sexo: v.s, celular: v.c,
-        email: $("nEmail").value.trim() || null, direccion: $("nDir").value.trim() || null
+        email: $("nEmail").value.trim() || null, direccion: $("nDir").value
       }).select("id").single();
       if (eNp) throw eNp;
       pid = np.id;
