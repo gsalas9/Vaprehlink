@@ -59,6 +59,44 @@ select{width:100%;height:34px;border:1px solid #d1d5db;border-radius:6px;padding
 .ic{text-decoration:none;font-size:16px;color:#1b8ccf;padding:4px}
 .vacio{text-align:center;color:#6b7280;padding:40px}
 #error{color:#c00;padding:10px 20px}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:200;align-items:center;justify-content:center}
+.modal.abierto{display:flex}
+.caja{background:#fff;border-radius:10px;width:min(580px,94vw);max-height:90vh;overflow:auto;padding:18px 20px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.mh{display:flex;justify-content:space-between;align-items:center;font-size:16px;margin-bottom:6px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modal label{display:flex;flex-direction:column;font-size:12px;color:#374151;gap:4px;margin-top:8px}
+.modal label.chk-inline{flex-direction:row;align-items:center;gap:6px}
+.modal input,.modal select{height:34px;border:1px solid #d1d5db;border-radius:6px;padding:0 8px;font-size:13px;font-family:inherit}
+.modal textarea{border:1px solid #d1d5db;border-radius:6px;padding:6px 8px;font-size:13px;font-family:inherit}
+.pac-item{padding:7px 10px;border-bottom:1px solid #eee;cursor:pointer}
+.pac-item:hover{background:#eef4ff}
+.sel-pac{background:#f3f4f6;border-radius:6px;padding:7px 10px;margin-top:6px;font-size:13px}
+.acciones{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.msg{color:#c00;font-size:13px;min-height:16px;margin-top:8px}
+.caja.wiz{width:min(920px,96vw)}
+.cols{display:grid;grid-template-columns:260px 1fr;gap:24px}
+.cols label{margin-top:12px}
+.sem{display:flex;justify-content:space-between;align-items:center;font-weight:600;margin-bottom:8px}
+.dias{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:10px}
+.dsem{border:1px solid #e5e7eb;background:#fff;border-radius:8px;padding:6px 0;cursor:pointer;display:flex;flex-direction:column;align-items:center}
+.dsem small{color:#6b7280;font-size:11px}
+.dsem b{font-size:16px}
+.dsem.sel{background:#1b8ccf;color:#fff;border-color:#1b8ccf}
+.dsem.sel small{color:#fff}
+.tabs-h{display:flex;gap:6px;margin:10px 0}
+.tabs-h button{flex:1;height:32px;border:1px solid #d1d5db;background:#fff;border-radius:6px;cursor:pointer;font-size:13px}
+.tabs-h button.on{background:#1b8ccf;color:#fff;border-color:#1b8ccf}
+.horas{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.hr{height:34px;border:0;border-radius:6px;background:#e0efff;color:#1f2937;cursor:pointer;font-size:13px}
+.hr.sel{background:#1b8ccf;color:#fff}
+.hr:disabled{opacity:.35;cursor:not-allowed;text-decoration:line-through}
+.pie{display:flex;justify-content:space-between;align-items:center;margin-top:16px}
+.resumen{background:#f9fafb;border-radius:8px;padding:10px 14px;font-size:13px;margin-bottom:6px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.doc-row{display:flex;gap:6px}
+.doc-row select{width:90px}
+.doc-row input{flex:1}
+
 </style>
 </head>
 <body>
@@ -98,7 +136,7 @@ select{width:100%;height:34px;border:1px solid #d1d5db;border-radius:6px;padding
         <button title="Próximamente">Semanal</button>
         <button title="Próximamente">Global</button>
       </div>
-      <button class="btn azul" onclick="alert('Formulario de nueva cita: pendiente')">+ Agendar</button>
+      <button class="btn azul" id="btnAgendar">+ Agendar</button>
     </div>
 
     <div class="encab"><span>Hora</span><span>Paciente</span><span>Doctor</span><span>Estado de la cita</span><span>Situación</span><span></span></div>
@@ -108,12 +146,105 @@ select{width:100%;height:34px;border:1px solid #d1d5db;border-radius:6px;padding
   </section>
 </div>
 
+<div class="modal" id="modalCita">
+  <div class="caja wiz">
+    <div class="mh"><b>Agendar cita</b><button class="ico" id="mCerrar">✕</button></div>
+
+    <!-- ETAPA 1: profesional, duración, motivo, fecha y hora -->
+    <div id="etapa1">
+      <div class="cols">
+        <div>
+          <label>Profesional<select id="fOdo"></select></label>
+          <label>Duración<select id="fDur">
+            <option value="15">15 minutos</option><option value="30" selected>30 minutos</option>
+            <option value="45">45 minutos</option><option value="60">60 minutos</option>
+            <option value="90">90 minutos</option><option value="120">120 minutos</option>
+            <option value="180">180 minutos</option>
+          </select></label>
+          <label>Motivo de atención (opcional)<select id="fMotivo">
+            <option value="">Seleccionar</option><option>Consulta</option><option>Tratamiento</option>
+            <option>Retiro de puntos</option><option>Control</option>
+          </select></label>
+        </div>
+        <div>
+          <div class="sem"><button type="button" class="ico" id="semPrev">‹</button><span id="semTxt"></span><button type="button" class="ico" id="semNext">›</button></div>
+          <div class="dias" id="dias"></div>
+          <div class="tabs-h">
+            <button type="button" class="on" data-f="todos">Todos los horarios</button>
+            <button type="button" data-f="manana">Mañana</button>
+            <button type="button" data-f="tarde">Tarde</button>
+          </div>
+          <div class="horas" id="horas"></div>
+        </div>
+      </div>
+      <div class="pie"><button type="button" class="btn" id="fCancelar">Cancelar</button><button type="button" class="btn azul" id="btnEt1">Continuar</button></div>
+    </div>
+
+    <!-- ETAPA 2: paciente existente o nuevo -->
+    <form id="etapa2" style="display:none">
+      <div class="resumen" id="resumen"></div>
+      <div class="tabs-h">
+        <button type="button" class="on" data-p="existente">Paciente existente</button>
+        <button type="button" data-p="nuevo">Nuevo paciente</button>
+      </div>
+
+      <div id="panelExistente">
+        <label>Paciente<input id="pacBuscar" placeholder="Buscar paciente por nombre o documento de identificación"></label>
+        <div id="pacResultados"></div>
+        <div class="sel-pac" id="pacSel">Ningún paciente seleccionado</div>
+      </div>
+
+      <div id="panelNuevo" style="display:none">
+        <div class="grid3">
+          <label>Nombre legal *<input id="nNombres"></label>
+          <label>Apellidos *<input id="nApellidos"></label>
+          <label>Documento *<div class="doc-row"><select id="nTipo"><option>DNI</option><option>CE</option><option>Pasaporte</option></select><input id="nDoc"></div></label>
+        </div>
+        <div class="grid3">
+          <label>Fecha de nacimiento *<input type="date" id="nNac"></label>
+          <label>Sexo *<select id="nSexo"><option value="">Seleccionar</option><option value="M">Masculino</option><option value="F">Femenino</option></select></label>
+          <label>E-mail<input type="email" id="nEmail"></label>
+        </div>
+        <div class="grid2">
+          <label>Teléfono móvil *<input id="nCel"></label>
+          <label>Distrito *<select id="nDir">
+            <option value="">Seleccionar</option>
+            <option>Arequipa (Cercado)</option>
+            <option>Cayma</option>
+            <option>Characato</option>
+            <option>Hunter</option>
+            <option>J. L. B. y Rivero</option>
+            <option>Mariano Melgar</option>
+            <option>Paucarpata</option>
+            <option>Sabandía</option>
+            <option>Sachaca</option>
+            <option>Socabaya</option>
+            <option>Tiabaya</option>
+            <option>Yanahuara</option>
+            <option>Otro distrito</option>
+            <option>Otra ciudad</option>
+            <option>Extranjero</option>
+          </select></label>
+        </div>
+      </div>
+
+      <label>Comentario<textarea id="fObs" rows="2" placeholder="Comentarios (ej: Primera consulta)"></textarea></label>
+      <div class="msg" id="fCitaMsg"></div>
+      <div class="pie">
+        <button type="button" class="btn" id="btnVolver">‹ Volver</button>
+        <button class="btn azul">Guardar cita</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <script type="module">
 import { supabase } from "./js/supabase.js";
 
 const ZONA = "America/Lima";
 const ESTADOS = {
   programada:  {t:"Programada",   bg:"#e5e7eb", col:"#9ca3af"},
+  notificado_wa:{t:"Notificado WA", bg:"#c7d2fe", col:"#4f46e5"},
   confirmada:  {t:"Confirmada",   bg:"#bfdbfe", col:"#1b8ccf"},
   en_espera:   {t:"En espera",    bg:"#fef9c3", col:"#eab308"},
   en_atencion: {t:"En atención",  bg:"#e9d5ff", col:"#8b5cf6"},
@@ -193,7 +324,7 @@ async function cargarDeSupabase(){
   const fin = new Date(inicio.getTime() + 86400000);
   let q = supabase.from("citas")
     .select(`id, paciente_id, odontologo_id, presupuesto_id, fecha_hora_inicio, fecha_hora_fin, estado,
-             pacientes(nombres, apellidos, tipo_documento, numero_documento),
+             pacientes(nombres, apellidos, tipo_documento, numero_documento, celular),
              odontologos(nombres, apellidos),
              actualizado:usuarios!actualizado_por(nombres, apellidos)`)
     .gte("fecha_hora_inicio", inicio.toISOString())
@@ -340,11 +471,29 @@ $("anulaciones").onclick = () => {
 };
 $("profesional").addEventListener("change", cargar);
 
+// Abre WhatsApp Web con el mensaje de confirmación ya escrito
+const DIAS_L = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+function abrirWhatsApp(id){
+  const c = citas.find(x => x.id === id);
+  if (!c) return;
+  const cel = String(c.pacientes?.celular ?? "").replace(/\D/g, "");
+  if (!cel) return alert("Este paciente no tiene celular registrado.");
+  const numero = cel.length === 9 ? "51" + cel : cel;   // Perú: 51 + número de 9 dígitos
+  const ymd = aYMD(new Date(c.fecha_hora_inicio));
+  const dow = new Date(ymd + "T12:00:00Z").getUTCDay();
+  const fechaTxt = `${DIAS_L[dow]} ${Number(ymd.slice(8))} de ${MESES[Number(ymd.slice(5,7)) - 1].toLowerCase()}`;
+  const doctor = c.odontologos ? `Dr(a). ${c.odontologos.nombres} ${c.odontologos.apellidos}` : "nuestro equipo";
+  const texto = `Hola ${c.pacientes?.nombres ?? ""}, te escribimos de Clínica Vapreh para confirmar tu cita del ` +
+    `${fechaTxt} a las ${hora(c.fecha_hora_inicio)} con ${doctor}. Esperamos tu respuesta.`;
+  window.open(`https://wa.me/${numero}?text=${encodeURIComponent(texto)}`, "_blank");
+}
+
 // Cambiar estado: actualiza citas y registra el cambio en citas_historial
 $("lista").addEventListener("change", async (e) => {
   const sel = e.target.closest("select[data-cita]");
   if (!sel) return;
   const id = sel.dataset.cita, anterior = sel.dataset.estado, nuevo = sel.value;
+  if (nuevo === "notificado_wa") abrirWhatsApp(id);
   const { error } = await supabase.from("citas")
     .update({ estado: nuevo, actualizado_por: uid }).eq("id", id);
   if (error) { alert("No se pudo cambiar el estado: " + error.message); cargar(); return; }
@@ -376,6 +525,173 @@ async function iniciar(){
   renderCal();
   cargar();
 }
+// ---------- Nueva cita: 2 etapas ----------
+const DUR = [15, 30, 45, 60, 90, 120, 180];
+const hm = (t) => `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+const aMin = (s) => { const [h, m] = s.split(":").map(Number); return h * 60 + m; };
+const bloques = (h1, h2) => { const r = []; for (let t = h1 * 60; t <= h2 * 60; t += 15) r.push(t); return r; };
+const lunesDe = (ymd) => sumaDias(ymd, -((new Date(ymd + "T12:00:00Z").getUTCDay() + 6) % 7));
+const fechaLarga = (ymd) => `${DIAS[new Date(ymd + "T12:00:00Z").getUTCDay()]} ${Number(ymd.slice(8))} de ${MESES[Number(ymd.slice(5, 7)) - 1].toLowerCase()}`;
+let wiz = {};
+const cerrarModal = () => $("modalCita").classList.remove("abierto");
+
+// Intervalos ocupados (en minutos) del odontólogo ese día
+async function ocupados(odo, dia){
+  const { data } = await supabase.from("citas").select("fecha_hora_inicio, fecha_hora_fin, estado")
+    .eq("odontologo_id", odo)
+    .gte("fecha_hora_inicio", `${dia}T00:00:00-05:00`)
+    .lt("fecha_hora_inicio", `${dia}T23:59:59-05:00`);
+  return (data || []).filter(c => !["cancelada", "no_asistio"].includes(c.estado)).map(c => {
+    const a = aMin(hora(c.fecha_hora_inicio));
+    const b = c.fecha_hora_fin ? aMin(hora(c.fecha_hora_fin)) : a + 30;
+    return [a, b];
+  });
+}
+
+function renderDias(){
+  const ini = wiz.semIni;
+  $("dias").innerHTML = [0,1,2,3,4,5,6].map(i => {
+    const d = sumaDias(ini, i);
+    return `<button type="button" class="dsem ${d === wiz.dia ? "sel" : ""}" data-d="${d}">
+      <small>${["L","M","M","J","V","S","D"][i]}</small><b>${Number(d.slice(8))}</b></button>`;
+  }).join("");
+  $("semTxt").textContent = `Semana del ${Number(ini.slice(8))} al ${Number(sumaDias(ini, 6).slice(8))} de ${MESES[Number(ini.slice(5,7)) - 1].toLowerCase()}`;
+  $("resumen").textContent = "";
+  $("pacSel").dataset.ok = "";
+  $("fCitaMsg").textContent = "";
+}
+
+async function renderHoras(){
+  const ocup = wiz.odo ? await ocupados(wiz.odo, wiz.dia) : [];
+  const f = document.querySelector("#etapa1 [data-f].on").dataset.f;
+  const lista = f === "manana" ? bloques(9, 13) : f === "tarde" ? bloques(15, 19) : [...bloques(9, 13), ...bloques(15, 19)];
+  $("horas").innerHTML = lista.map(t => {
+    const dis = !wiz.odo || ocup.some(([a, b]) => t < b && a < t + wiz.dur);
+    return `<button type="button" class="hr ${wiz.hora === hm(t) ? "sel" : ""}" data-h="${hm(t)}" ${dis ? "disabled" : ""}>${hm(t)}</button>`;
+  }).join("");
+}
+
+$("btnAgendar").onclick = () => {
+  wiz = { odo: "", dur: 30, motivo: "", dia: fecha, hora: null, semIni: lunesDe(fecha), pid: null, nuevo: false };
+  $("fOdo").innerHTML = '<option value="">Selecciona</option>' +
+    [...$("profesional").options].filter(o => o.value).map(o => o.outerHTML).join("");
+  $("fOdo").value = ""; $("fDur").value = "30"; $("fMotivo").value = "";
+  $("etapa1").style.display = "block"; $("etapa2").style.display = "none";
+  $("etapa2").reset();
+  $("pacResultados").innerHTML = ""; $("pacSel").textContent = "Ningún paciente seleccionado";
+  $("fCitaMsg").textContent = "";
+  document.querySelectorAll("[data-p]").forEach(b => b.classList.toggle("on", b.dataset.p === "existente"));
+  $("panelExistente").style.display = "block"; $("panelNuevo").style.display = "none";
+  document.querySelectorAll("#etapa1 [data-f]").forEach(b => b.classList.toggle("on", b.dataset.f === "todos"));
+  renderDias(); renderHoras();
+  $("modalCita").classList.add("abierto");
+};
+$("mCerrar").onclick = cerrarModal;
+$("fCancelar").onclick = cerrarModal;
+$("modalCita").addEventListener("click", (e) => { if (e.target.id === "modalCita") cerrarModal(); });
+
+$("fOdo").onchange = () => { wiz.odo = $("fOdo").value; wiz.hora = null; renderHoras(); };
+$("fDur").onchange = () => { wiz.dur = Number($("fDur").value); wiz.hora = null; renderHoras(); };
+$("fMotivo").onchange = () => { wiz.motivo = $("fMotivo").value; };
+$("semPrev").onclick = () => { wiz.semIni = sumaDias(wiz.semIni, -7); renderDias(); };
+$("semNext").onclick = () => { wiz.semIni = sumaDias(wiz.semIni, 7); renderDias(); };
+$("dias").onclick = (e) => {
+  const b = e.target.closest("[data-d]"); if (!b) return;
+  wiz.dia = b.dataset.d; wiz.hora = null; renderDias(); renderHoras();
+};
+document.querySelectorAll("#etapa1 [data-f]").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#etapa1 [data-f]").forEach(x => x.classList.remove("on"));
+  b.classList.add("on"); renderHoras();
+});
+$("horas").onclick = (e) => {
+  const b = e.target.closest("[data-h]"); if (!b || b.disabled) return;
+  wiz.hora = b.dataset.h; renderHoras();
+};
+
+$("btnEt1").onclick = () => {
+  if (!wiz.odo) return alert("Selecciona un profesional.");
+  if (!wiz.hora) return alert("Selecciona un horario.");
+  $("resumen").innerHTML = `<b>${esc($("fOdo").selectedOptions[0].textContent)}</b> · ${fechaLarga(wiz.dia)} · ${wiz.hora} hrs · ${wiz.dur} minutos`;
+  $("etapa1").style.display = "none"; $("etapa2").style.display = "block";
+};
+$("btnVolver").onclick = () => { $("etapa2").style.display = "none"; $("etapa1").style.display = "block"; };
+
+// Etapa 2: paciente existente o nuevo
+document.querySelectorAll("[data-p]").forEach(b => b.onclick = () => {
+  document.querySelectorAll("[data-p]").forEach(x => x.classList.remove("on"));
+  b.classList.add("on");
+  wiz.nuevo = b.dataset.p === "nuevo";
+  $("panelExistente").style.display = wiz.nuevo ? "none" : "block";
+  $("panelNuevo").style.display = wiz.nuevo ? "block" : "none";
+});
+
+let timerPac = null;
+$("pacBuscar").addEventListener("input", () => {
+  clearTimeout(timerPac);
+  const t = $("pacBuscar").value.trim();
+  if (t.length < 2) { $("pacResultados").innerHTML = ""; return; }
+  timerPac = setTimeout(async () => {
+    const pal = t.replace(/[,()]/g, "").split(/\s+/)[0];
+    const { data } = await supabase.from("pacientes").select("id, nombres, apellidos, numero_documento")
+      .or(`nombres.ilike.%${pal}%,apellidos.ilike.%${pal}%,numero_documento.ilike.%${pal}%`).limit(10);
+    $("pacResultados").innerHTML = (data || []).map(p =>
+      `<div class="pac-item" data-id="${p.id}" data-nombre="${esc(p.nombres + " " + p.apellidos)}">
+        ${esc(p.nombres)} ${esc(p.apellidos)} <span class="doc">${esc(p.numero_documento ?? "")}</span></div>`
+    ).join("") || '<div class="doc">Sin resultados</div>';
+  }, 250);
+});
+$("pacResultados").addEventListener("click", (e) => {
+  const it = e.target.closest(".pac-item"); if (!it) return;
+  wiz.pid = it.dataset.id;
+  $("pacSel").textContent = "Paciente: " + it.dataset.nombre;
+  $("pacResultados").innerHTML = ""; $("pacBuscar").value = "";
+});
+
+// Guardar: crea el paciente si es nuevo y luego la cita
+$("etapa2").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = (t) => { $("fCitaMsg").textContent = t; };
+  msg("Guardando...");
+  try {
+    let pid = wiz.pid;
+    if (wiz.nuevo) {
+      const v = { n: $("nNombres").value.trim(), a: $("nApellidos").value.trim(), d: $("nDoc").value.trim(),
+                  f: $("nNac").value, s: $("nSexo").value, c: $("nCel").value.trim() };
+      if (!v.n || !v.a || !v.d || !v.f || !v.s || !v.c || !$("nDir").value) throw new Error("Completa los campos obligatorios (*).");
+      const { data: np, error: eNp } = await supabase.from("pacientes").insert({
+        nombres: v.n, apellidos: v.a, tipo_documento: $("nTipo").value, numero_documento: v.d,
+        fecha_nacimiento: v.f, sexo: v.s, celular: v.c,
+        email: $("nEmail").value.trim() || null, direccion: $("nDir").value
+      }).select("id").single();
+      if (eNp) throw eNp;
+      pid = np.id;
+    }
+    if (!pid) throw new Error("Selecciona un paciente existente.");
+
+    const ini = aMin(wiz.hora), fin = ini + wiz.dur;
+    const ocup = await ocupados(wiz.odo, wiz.dia);
+    if (ocup.some(([a, b]) => ini < b && a < fin)) throw new Error("Ese horario ya no está disponible. Elige otro.");
+
+    const inicio = new Date(`${wiz.dia}T${wiz.hora}:00-05:00`);
+    const { error: eCi } = await supabase.from("citas").insert({
+      paciente_id: pid, odontologo_id: wiz.odo,
+      fecha_hora_inicio: inicio.toISOString(),
+      fecha_hora_fin: new Date(inicio.getTime() + wiz.dur * 60000).toISOString(),
+      estado: "programada", motivo: wiz.motivo || null,
+      observaciones: $("fObs").value.trim() || null,
+      usuario_id: uid, creado_por: uid, actualizado_por: uid
+    });
+    if (eCi) throw eCi;
+
+    cerrarModal();
+    fecha = wiz.dia;
+    calMes = fecha.slice(0, 7).split("-").map(Number);
+    mostrarTitulo(); renderCal(); cargar();
+  } catch (err) {
+    msg("Error: " + (err.message ?? err));
+  }
+});
+
 iniciar();
 </script>
 </body>
