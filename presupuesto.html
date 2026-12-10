@@ -3,147 +3,177 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Plan de tratamiento</title>
+<title>Tratamiento</title>
 <style>
-:root{--blue:#0a6fe0;--line:#e3e7ec;--muted:#6b7280;--bg:#f3f5f8;--green:#2e9e3a}
 *{box-sizing:border-box}
-body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;background:var(--bg);color:#333}
-.topbar{background:var(--blue);color:#fff;height:48px;display:flex;align-items:center;padding:0 16px;gap:16px}
-.topbar a{color:#fff;text-decoration:none;font-weight:600}
-.topbar .sp{flex:1}
-.layout{display:grid;grid-template-columns:300px 1fr;gap:14px;max-width:1400px;margin:18px auto;padding:0 12px;align-items:start}
-.card{background:#fff;border:1px solid var(--line);border-radius:6px;margin-bottom:14px}
-.head{background:linear-gradient(120deg,#0a6fe0,#4aa8ff);color:#fff;padding:16px;border-radius:6px 6px 0 0}
-.head .pac{font-size:19px;font-weight:600;margin-top:8px}
-.box{margin:12px;padding:14px;border:1px solid var(--line);border-radius:6px}
-.row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line)}
-.row:last-child{border:0}
-.total{text-align:center;font-size:24px;font-weight:600;color:var(--blue);margin:4px 0}
-.venc{margin:0 12px;background:#fdf6e3;color:#b7860b;padding:8px;text-align:center;border-radius:4px}
-.btn{height:32px;padding:0 12px;border:1px solid #cfd5dd;background:#fff;border-radius:4px;cursor:pointer;font-size:13px}
-.btn.p{background:var(--blue);color:#fff;border-color:var(--blue)}
-.btn.s{height:26px;padding:0 8px;font-size:12px}
-.btn.on{background:var(--blue);color:#fff}
-input,select,textarea{border:1px solid #cfd5dd;border-radius:4px;padding:6px 8px;font-size:13px;font-family:inherit}
-.odo-head{display:flex;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);gap:18px}
-.odo-head .tab{font-weight:600;border-bottom:2px solid var(--blue);padding:6px 4px}
-.muted{color:var(--muted);font-size:13px}
-.odo-body{padding:12px 16px}
-.odo{display:grid;grid-template-columns:repeat(16,1fr);gap:6px 2px;justify-items:center;user-select:none}
+body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;color:#1f2937;background:#f5f7fa}
+.pb{display:flex;align-items:center;gap:14px;padding:14px 20px;background:#fff;border-bottom:1px solid #e5e7eb}
+.av{width:40px;height:40px;border-radius:50%;background:#dbeafe;color:#1b8ccf;display:flex;align-items:center;justify-content:center;font-weight:700}
+.pn{font-size:18px;font-weight:700}
+.pm{font-size:12px;color:#6b7280}
+.sp{flex:1}
+.btn{height:34px;padding:0 14px;border:1px solid #d1d5db;background:#fff;border-radius:6px;cursor:pointer;font-size:13px;color:#1f2937;text-decoration:none;display:inline-flex;align-items:center}
+.btn:hover{background:#f3f4f6}
+.btn.azul{background:#1b8ccf;color:#fff;border-color:#1b8ccf}
+.btn.sm{height:28px;padding:0 10px;font-size:12px}
+.layout{display:grid;grid-template-columns:300px 1fr 64px;gap:14px;padding:14px;align-items:start}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:14px;margin-bottom:14px}
+.card h4{margin:0 0 10px;font-size:14px}
+.tbox{background:linear-gradient(180deg,#e0f0ff,#fff);border:1px solid #cfe5fb;border-radius:10px;padding:14px;margin-bottom:14px}
+.tit{font-weight:700;font-size:15px;margin-bottom:12px}
+.lbl{color:#6b7280;font-size:12px;margin-top:8px}
+.big{font-size:26px;font-weight:700;color:#1b8ccf}
+.fila{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dashed #d1d5db;font-size:13px}
+.fila:last-child{border:0}
+.dato{display:flex;justify-content:space-between;align-items:center;padding:6px 0;font-size:13px}
+.dato small{display:block;color:#6b7280;font-size:11px}
+select,input,textarea{border:1px solid #d1d5db;border-radius:6px;padding:6px 8px;font-size:13px;font-family:inherit;width:100%}
+.cita{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #f1f5f9;font-size:12px}
+.cita b{font-size:16px;display:block;line-height:1}
+.cita span{color:#6b7280}
+.tabs{display:flex;align-items:center;gap:8px;padding-bottom:10px;border-bottom:1px solid #e5e7eb;margin-bottom:10px;flex-wrap:wrap}
+.tabs .t{padding:6px 12px;border-radius:6px;background:#eef2f7;cursor:pointer;font-size:13px;border:0}
+.tabs .t.on{background:#1b8ccf;color:#fff}
+.odo{display:grid;grid-template-columns:repeat(16,1fr);gap:4px 2px;justify-items:center;user-select:none;padding:8px 0}
 .tooth{display:flex;flex-direction:column;align-items:center}
 .num{font-size:11px;font-weight:600;color:#555;cursor:pointer;padding:1px 4px;border-radius:3px}
-.num:hover{background:#e6f0ff;color:var(--blue)}
-.num.sel{background:var(--blue);color:#fff}
-.tooth svg{width:44px;height:58px;cursor:pointer;overflow:visible}
+.num:hover{background:#e6f0ff}
+.num.sel{background:#1b8ccf;color:#fff}
+.tooth svg{width:40px;height:52px;cursor:pointer;overflow:visible}
 .tooth polygon{fill:transparent;transition:fill .15s}
 .tooth .outline{fill:#fff;pointer-events:none}
 .tooth .rim{fill:none;stroke:#444;stroke-width:1.2;pointer-events:none}
 .tooth .root{fill:#fff;stroke:#444;stroke-width:1.2;pointer-events:none}
 .tooth polygon:hover{fill:#dbeafe}
 .tooth polygon.sel{fill:#7cc4ff!important}
-.sep{grid-column:1/-1;height:14px}
-.legend{display:flex;gap:14px;margin:14px 0 4px;font-size:12px;color:var(--muted);flex-wrap:wrap}
-.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:middle}
-.action{margin:10px 16px 16px;padding:12px;border:1px solid var(--line);border-radius:6px;background:#fafcff}
-.tipo{display:flex;gap:6px}
-.ctl{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
-.ctl select{min-width:300px}
-.sec{padding:14px 16px;border-bottom:1px solid var(--line);font-weight:600}
-form.f{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;background:#fafcff;border-bottom:1px solid var(--line)}
-table{width:calc(100% - 32px);margin:8px 16px 12px;border-collapse:collapse}
-th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left;font-size:13px}
+.sep{grid-column:1/-1;height:12px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#6b7280;margin:6px 0}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.selbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:13px}
+.selbar select{width:auto;min-width:200px}
+.secc{display:flex;justify-content:space-between;align-items:center;background:#f9fafb;padding:10px 12px;border:1px solid #e5e7eb;border-radius:8px 8px 0 0;font-size:13px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:9px 10px;border-bottom:1px solid #eef0f3;text-align:left;font-size:13px}
+th{color:#6b7280;font-weight:600;font-size:12px}
 .r{text-align:right}
-#msg{color:#c00;padding:10px 16px;min-height:18px}
-.ok{color:var(--green)}
+.pz{display:inline-block;background:#e0ecf8;border-radius:5px;padding:2px 7px;font-weight:600;font-size:12px}
+.form{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.form input,.form select{width:auto}
+#msg{color:#c00;font-size:13px;min-height:18px;margin-top:8px}
+.ok{color:#16a34a!important}
+/* Barra derecha: solo iconos y cantidades */
+.right{position:sticky;top:10px;background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:4px}
+.ri{width:48px;height:48px;border:0;background:none;border-radius:8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:18px;position:relative}
+.ri:hover{background:#eef4ff}
+.ri em{position:absolute;top:4px;right:6px;background:#1b8ccf;color:#fff;font-style:normal;font-size:10px;border-radius:8px;padding:0 5px;min-width:16px;text-align:center}
 </style>
 </head>
 <body>
 
-<div class="topbar">
-  <a href="agenda.html">← Agenda</a>
+<script type="module" src="./js/header.js"></script>
+
+<div class="pb">
+  <div class="av" id="avatar">?</div>
+  <div>
+    <div class="pn" id="pnombre">Cargando...</div>
+    <div class="pm" id="pmeta"></div>
+  </div>
   <span class="sp"></span>
-  <span id="usuario"></span>
+  <a class="btn" href="agenda.html">📅 Agendar</a>
+  <button class="btn azul" id="btnPago">$ Recibir pago</button>
 </div>
 
 <div class="layout">
+  <!-- Izquierda: resumen del tratamiento -->
   <aside>
+    <div class="tbox">
+      <div class="tit">Tratamiento <span id="numero"></span></div>
+      <button class="btn sm" id="nuevo" style="width:100%;margin-bottom:6px">+ Nuevo presupuesto</button>
+      <div class="lbl">Presupuesto total</div>
+      <div class="big" id="total">S/.0.00</div>
+      <div class="fila"><span>Descuento comercial</span><span id="descuento">S/.0.00</span></div>
+      <div class="fila"><span>Realizado</span><span id="realizado">S/.0.00</span></div>
+      <div class="fila"><span>Abonado</span><span id="abonado">S/.0.00</span></div>
+      <div class="fila"><b>Saldo por abonar</b><b id="saldo">S/.0.00</b></div>
+    </div>
+
     <div class="card">
-      <div class="head">
-        <div>Plan de tratamiento <span id="numero"></span></div>
-        <div class="pac" id="paciente">Cargando...</div>
-        <div style="font-size:13px;opacity:.9" id="docpac"></div>
-      </div>
-      <div class="box">
-        <div style="text-align:center;color:#444">Presupuesto total</div>
-        <div class="total" id="total">S/.0.00</div>
-        <div class="row"><span>Descuento</span><span id="descuento">S/.0.00</span></div>
-        <div class="row"><span>Pagado</span><span id="pagado">S/.0.00</span></div>
-        <div class="row"><span>Saldo por abonar</span><span id="saldo">S/.0.00</span></div>
-      </div>
-      <div class="venc">🕒 Vence: <span id="vence">—</span></div>
-      <div class="box">
-        <label>Estado<br>
-          <select id="estado" style="width:100%">
-            <option>pendiente</option><option>aceptado</option><option>rechazado</option><option>vencido</option>
-          </select>
-        </label>
-        <label style="display:block;margin-top:10px">Observaciones<br>
-          <textarea id="obs" rows="3" style="width:100%"></textarea></label>
-        <button class="btn p" id="guardarEstado" style="width:100%;margin-top:8px">Guardar estado y observaciones</button>
-      </div>
-      <div style="padding:0 12px 12px">
-        <button class="btn" id="nuevo" style="width:100%">+ Nuevo presupuesto</button>
-      </div>
+      <h4>Datos del tratamiento</h4>
+      <div class="dato"><div><small>Profesional a cargo</small><span id="profesional">—</span></div></div>
+      <div class="dato"><div><small>Sucursal</small>Sede - J.L. Bustamante</div></div>
+      <div class="dato"><div style="width:100%"><small>Estado</small>
+        <select id="estado">
+          <option>pendiente</option><option>aceptado</option><option>rechazado</option><option>vencido</option>
+        </select></div></div>
+      <div class="dato"><div><small>Vence</small><span id="vence">—</span></div></div>
+      <button class="btn sm azul" id="guardarEstado" style="width:100%;margin-top:8px">Guardar datos</button>
+    </div>
+
+    <div class="card">
+      <h4>Citas del paciente</h4>
+      <div id="citas"></div>
     </div>
   </aside>
 
+  <!-- Centro: odontograma, prestaciones, pagos y comentarios -->
   <main>
     <section class="card">
-      <div class="odo-head">
-        <span class="tab">Odontograma</span>
-        <span style="flex:1"></span>
-        <span class="muted">Odontograma Internacional FDI · Permanente</span>
+      <div class="tabs">
+        <button class="t">Mixta</button>
+        <button class="t on">Permanente</button>
+        <button class="t">Temporal</button>
+        <span style="color:#6b7280;font-size:12px">Odontograma Internacional FDI</span>
       </div>
-      <div class="odo-body">
-        <div class="odo" id="odo"></div>
-        <div class="legend" id="leyenda"></div>
+      <div class="odo" id="odo"></div>
+      <div class="legend" id="leyenda"></div>
+      <div class="selbar">
+        <span class="muted" id="selTxt" style="color:#6b7280">Seleccione una cara o el número de una pieza.</span>
       </div>
-      <div class="action">
-        <div class="tipo">
-          <button class="btn on" id="bP">+ Prestación</button>
-          <button class="btn" id="bD">+ Diagnóstico</button>
-        </div>
-        <div class="muted" id="selTxt" style="margin-top:8px">Haga clic en una cara o en el número de una pieza para seleccionarla.</div>
-        <div class="ctl">
-          <select id="lista"></select>
-          <button class="btn p" id="aplicar">Agregar</button>
-          <button class="btn" id="limpiar">Limpiar selección</button>
-          <button class="btn" id="guardarOdo">Guardar odontograma</button>
-        </div>
+      <div class="selbar">
+        <select id="prest"></select>
+        <button class="btn azul sm" id="btnPrest">+ Agregar prestación</button>
+        <select id="diagSel"></select>
+        <button class="btn sm" id="btnDiag">Marcar diagnóstico</button>
+        <button class="btn sm" id="limpiar">Limpiar selección</button>
+        <button class="btn sm" id="guardarOdo">Guardar odontograma</button>
       </div>
     </section>
 
-    <section class="card">
-      <div class="sec">Prestaciones del plan</div>
+    <section class="card" style="padding:0">
+      <div class="secc">
+        <span><b>Prestaciones</b> · <span id="nPrest">0</span> prestaciones</span>
+        <b id="sumaPrest">S/.0.00</b>
+      </div>
       <table>
-        <thead><tr><th>Descripción</th><th>Pieza</th><th class="r">Precio</th><th class="r">Dscto</th><th class="r">Subtotal</th><th></th></tr></thead>
+        <thead><tr><th>Pieza</th><th>Prestación</th><th class="r">Dscto</th><th class="r">Precio</th><th></th></tr></thead>
         <tbody id="det"></tbody>
       </table>
+    </section>
 
-      <div class="sec">Pagos</div>
-      <form class="f" id="fPago">
+    <section class="card" id="pagos">
+      <h4>Pagos</h4>
+      <form class="form" id="fPago">
         <input id="monto" type="number" step="0.01" min="0.01" placeholder="Monto" style="width:120px" required>
         <select id="metodo"><option>Efectivo</option><option>Tarjeta</option><option>Transferencia</option><option>Yape</option><option>Plin</option></select>
-        <input id="ref" placeholder="Referencia" style="width:150px">
-        <button class="btn p">+ Registrar pago</button>
+        <input id="ref" placeholder="Referencia" style="width:160px">
+        <button class="btn azul sm">Registrar pago</button>
       </form>
       <table>
         <thead><tr><th>Fecha</th><th>Método</th><th>Referencia</th><th class="r">Monto</th><th></th></tr></thead>
-        <tbody id="pagos"></tbody>
+        <tbody id="pagos_t"></tbody>
       </table>
-      <div id="msg"></div>
     </section>
+
+    <section class="card">
+      <h4>Comentarios para el paciente <span style="font-weight:400;color:#6b7280;font-size:12px">(se incluyen en la impresión)</span></h4>
+      <textarea id="obs" rows="3" placeholder="Sin comentarios"></textarea>
+      <button class="btn sm" id="guardarObs" style="margin-top:8px">Guardar comentario</button>
+    </section>
+    <div id="msg"></div>
   </main>
+
+  <!-- Derecha: solo iconos y cantidades -->
+  <aside class="right" id="barra"></aside>
 </div>
 
 <script type="module">
@@ -168,10 +198,9 @@ const DIAG = [
   {c:"ausente", n:"Ausente", col:"#6b7280"}
 ];
 
-let uid = null, pres = null, detalles = [], pagos = [], prests = [];
-let modo = "prest";
-const sel = new Set();   // claves "pieza-cara"
-let diag = {};           // "pieza-cara" -> código de diagnóstico
+let uid = null, pres = null, detalles = [], pagos = [], prests = [], citas = [], nDocs = 0;
+const sel = new Set();
+let diag = {};
 
 // ---------- Odontograma (dibujo anatómico) ----------
 function dienteSVG(n, upper){
@@ -200,19 +229,16 @@ function dienteSVG(n, upper){
       <path class="rim" d="${crown}"/>
     </g></svg>`;
 }
-
 function construirOdo(){
-  $("odo").innerHTML = "";
+  let h = "";
   [UP, LO].forEach((arr, idx) => {
-    if (idx === 1) $("odo").insertAdjacentHTML("beforeend", '<div class="sep"></div>');
-    arr.forEach(n => $("odo").insertAdjacentHTML("beforeend",
-      `<div class="tooth"><div class="num" data-n="${n}">${n}</div>${dienteSVG(n, idx===0)}</div>`));
+    if (idx === 1) h += '<div class="sep"></div>';
+    arr.forEach(n => h += `<div class="tooth"><div class="num" data-n="${n}">${n}</div>${dienteSVG(n, idx===0)}</div>`);
   });
-  $("leyenda").innerHTML = `<span><i style="background:#fff;border:1px solid #555"></i>Sano</span>` +
-    `<span><i style="background:#7cc4ff"></i>Seleccionado</span>` +
-    DIAG.map(d => `<span><i style="background:${d.col}"></i>${d.n}</span>`).join("");
+  $("odo").innerHTML = h;
+  $("leyenda").innerHTML = DIAG.map(d => `<span><i style="background:${d.col}"></i>${d.n}</span>`).join("");
+  $("diagSel").innerHTML = DIAG.map((d,i) => `<option value="${i}">${d.n}</option>`).join("");
 }
-
 function pintar(){
   document.querySelectorAll("polygon").forEach(p => {
     const k = p.dataset.k;
@@ -220,83 +246,58 @@ function pintar(){
     const cod = diag[k];
     p.style.fill = cod ? DIAG.find(d => d.c === cod).col : "";
   });
-  document.querySelectorAll(".num").forEach(el => {
-    el.classList.toggle("sel", CARAS.every(f => sel.has(el.dataset.n + "-" + f)));
-  });
-  const grupos = {};
-  sel.forEach(k => { const [n,f] = k.split("-"); (grupos[n] ??= []).push(f); });
-  $("selTxt").textContent = Object.keys(grupos).length
-    ? Object.keys(grupos).sort((a,b)=>a-b).map(n => `Pieza ${n} (${grupos[n].sort().join(", ")})`).join(" · ")
-    : "Haga clic en una cara o en el número de una pieza para seleccionarla.";
+  document.querySelectorAll(".num").forEach(el => el.classList.toggle("sel", CARAS.every(f => sel.has(el.dataset.n + "-" + f))));
+  const g = {};
+  sel.forEach(k => { const [n,f] = k.split("-"); (g[n] ??= []).push(f); });
+  $("selTxt").textContent = Object.keys(g).length
+    ? Object.keys(g).sort((a,b)=>a-b).map(n => `Pieza ${n} (${g[n].sort().join(", ")})`).join(" · ")
+    : "Seleccione una cara o el número de una pieza.";
 }
-
 $("odo").addEventListener("click", (e) => {
   const p = e.target.closest("polygon"), num = e.target.closest(".num");
   if (p) { const k = p.dataset.k; sel.has(k) ? sel.delete(k) : sel.add(k); }
   else if (num) {
-    const claves = CARAS.map(f => num.dataset.n + "-" + f);
-    const todas = claves.every(k => sel.has(k));
-    claves.forEach(k => todas ? sel.delete(k) : sel.add(k));
+    const cl = CARAS.map(f => num.dataset.n + "-" + f);
+    const todas = cl.every(k => sel.has(k));
+    cl.forEach(k => todas ? sel.delete(k) : sel.add(k));
   } else return;
   pintar();
 });
-
-function llenarLista(){
-  const items = modo === "prest"
-    ? prests.map(p => `${p.nombre} — ${soles(p.precio_base)}`)
-    : DIAG.map(d => d.n);
-  $("lista").innerHTML = items.map((t,i) => `<option value="${i}">${esc(t)}</option>`).join("");
-}
-function setModo(m){
-  modo = m;
-  $("bP").classList.toggle("on", m === "prest");
-  $("bD").classList.toggle("on", m === "diag");
-  llenarLista();
-}
-$("bP").onclick = () => setModo("prest");
-$("bD").onclick = () => setModo("diag");
 $("limpiar").onclick = () => { sel.clear(); pintar(); };
 
-// Aplicar prestación o diagnóstico a la selección
-$("aplicar").onclick = async () => {
+// Agregar prestación a las piezas seleccionadas (una línea por pieza)
+$("btnPrest").onclick = async () => {
   if (!sel.size) return mostrar("Seleccione al menos una pieza o cara.");
-  const idx = Number($("lista").value);
-  if (modo === "prest") {
-    if (!pres) return mostrar("Primero crea un presupuesto con \"+ Nuevo presupuesto\".");
-    const p = prests[idx];
-    const grupos = {};
-    sel.forEach(k => { const [n,f] = k.split("-"); (grupos[n] ??= []).push(f); });
-    const filas = Object.keys(grupos).sort((a,b)=>a-b).map(n => ({
-      presupuesto_id: pres.id, prestacion_id: p.id, descripcion: p.nombre,
-      pieza: `${n} (${grupos[n].sort().join(", ")})`,
-      precio_unitario: p.precio_base, descuento: 0, subtotal: p.precio_base
-    }));
-    const { error } = await supabase.from("presupuesto_detalles").insert(filas);
-    if (error) return mostrarError(error);
-    sel.clear(); pintar();
-    recalcular();
-  } else {
-    const d = DIAG[idx];
-    sel.forEach(k => diag[k] = d.c);
-    sel.clear(); pintar();
-    mostrar("Diagnóstico aplicado. Presione \"Guardar odontograma\" para registrarlo.", true);
-  }
+  if (!pres) return mostrar("Primero cree un presupuesto con \"+ Nuevo presupuesto\".");
+  const p = prests[Number($("prest").value)];
+  const g = {};
+  sel.forEach(k => { const [n,f] = k.split("-"); (g[n] ??= []).push(f); });
+  const filas = Object.keys(g).sort((a,b)=>a-b).map(n => ({
+    presupuesto_id: pres.id, prestacion_id: p.id, descripcion: p.nombre,
+    pieza: `${n} (${g[n].sort().join(", ")})`, precio_unitario: p.precio_base,
+    descuento: 0, subtotal: p.precio_base
+  }));
+  const { error } = await supabase.from("presupuesto_detalles").insert(filas);
+  if (error) return mostrarError(error);
+  sel.clear(); pintar(); recalcular();
 };
 
-// Guardar odontograma: un registro por paciente en diagnostico_odontograma
+// Marcar diagnóstico en las caras seleccionadas (se guarda con "Guardar odontograma")
+$("btnDiag").onclick = () => {
+  if (!sel.size) return mostrar("Seleccione al menos una pieza o cara.");
+  const d = DIAG[Number($("diagSel").value)];
+  sel.forEach(k => diag[k] = d.c);
+  sel.clear(); pintar();
+  mostrar(`Diagnóstico "${d.n}" marcado. Presione "Guardar odontograma".`, true);
+};
 $("guardarOdo").onclick = async () => {
-  if (!pacienteId) return mostrar("Falta el paciente.");
   const odontograma = {};
-  Object.entries(diag).forEach(([k, cod]) => {
-    const [n, f] = k.split("-");
-    (odontograma[n] ??= {})[f] = cod;
-  });
+  Object.entries(diag).forEach(([k, cod]) => { const [n,f] = k.split("-"); (odontograma[n] ??= {})[f] = cod; });
   const { error } = await supabase.from("diagnostico_odontograma")
     .upsert({ paciente_id: pacienteId, odontograma, usuario_id: uid }, { onConflict: "paciente_id" });
   if (error) return mostrarError(error);
   mostrar("Odontograma guardado.", true);
 };
-
 async function cargarOdontograma(){
   const { data, error } = await supabase.from("diagnostico_odontograma")
     .select("odontograma").eq("paciente_id", pacienteId).maybeSingle();
@@ -312,80 +313,125 @@ async function iniciar(){
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) { location.href = "index.html"; return; }
   uid = session.user.id;
-  const { data: u } = await supabase.from("usuarios").select("nombres").eq("id", uid).single();
-  $("usuario").textContent = (u?.nombres ?? "").toUpperCase();
-
   construirOdo();
-  setModo("prest");
-  if (!pacienteId) return mostrar("Falta el paciente. Abre esta página desde la agenda.");
+  if (!pacienteId) return mostrar("Falta el paciente. Abra esta página desde la agenda.");
 
   const [{ data: pac, error: e1 }, { data: prs }] = await Promise.all([
-    supabase.from("pacientes").select("nombres, apellidos, tipo_documento, numero_documento, celular")
+    supabase.from("pacientes").select("nombres, apellidos, tipo_documento, numero_documento, sexo, fecha_nacimiento, celular")
       .eq("id", pacienteId).single(),
     supabase.from("prestaciones").select("id, nombre, precio_base").eq("activo", true).order("nombre")
   ]);
   if (e1) return mostrarError(e1);
-  $("paciente").textContent = `${pac.nombres} ${pac.apellidos}`.toUpperCase();
-  $("docpac").textContent = `${pac.tipo_documento ?? ""} ${pac.numero_documento ?? ""} · ${pac.celular ?? ""}`;
+  $("pnombre").textContent = `${pac.nombres} ${pac.apellidos}`.toUpperCase();
+  $("avatar").textContent = (pac.nombres || "?")[0].toUpperCase();
+  const edad = pac.fecha_nacimiento ? Math.floor((Date.now() - new Date(pac.fecha_nacimiento)) / 31557600000) + " años" : "";
+  $("pmeta").textContent = [pac.sexo === "F" ? "Mujer" : pac.sexo === "M" ? "Hombre" : "", edad,
+    pac.numero_documento ? `${pac.tipo_documento ?? "DNI"} ${pac.numero_documento}` : "Sin documento", pac.celular]
+    .filter(Boolean).join(" · ");
   prests = prs || [];
-  llenarLista();
+  $("prest").innerHTML = prests.map((p,i) => `<option value="${i}">${esc(p.nombre)} — ${soles(p.precio_base)}</option>`).join("");
 
   await cargarOdontograma();
+  await cargarCitas();
   await cargarUltimo();
+}
+
+async function cargarCitas(){
+  const { data } = await supabase.from("citas")
+    .select("id, fecha_hora_inicio, fecha_hora_fin, estado, odontologos(apellidos)")
+    .eq("paciente_id", pacienteId).order("fecha_hora_inicio", { ascending: false }).limit(5);
+  citas = data || [];
+  $("citas").innerHTML = citas.length ? citas.map(c => {
+    const d = new Date(c.fecha_hora_inicio);
+    const dia = d.toLocaleDateString("es-PE", { timeZone: "America/Lima", day: "2-digit" });
+    const mes = d.toLocaleDateString("es-PE", { timeZone: "America/Lima", month: "short" }).replace(".", "");
+    const hr = d.toLocaleTimeString("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit", hour12: false });
+    return `<div class="cita"><div style="text-align:center;min-width:40px"><b>${dia}</b>${mes}</div>
+      <div><b style="font-size:12px;display:inline">${hr}</b> <span>${c.odontologos ? "Dr(a). " + esc(c.odontologos.apellidos) : ""}</span>
+      <div><span>${esc(c.estado)}</span></div></div></div>`;
+  }).join("") : '<span style="color:#6b7280;font-size:13px">Sin citas</span>';
+  renderBarra();
+}
+
+// Barra derecha: iconos con cantidades (sin texto)
+function renderBarra(){
+  const atendidas = citas.filter(c => c.estado === "atendida").length;
+  const iconos = [
+    ["✎", "Evoluciones", atendidas],
+    ["℞", "Recetas", 0],
+    ["⚗", "Órdenes médicas", 0],
+    ["📄", "Documentos clínicos", nDocs],
+    ["🖼", "Rx y documentos", 0],
+    ["📊", "Periodontograma", 0],
+    ["⚠", "Antecedentes médicos", 0]
+  ];
+  $("barra").innerHTML = iconos.map(([ic, t, n]) =>
+    `<button class="ri" title="${t}">${ic}${n ? `<em>${n}</em>` : ""}</button>`).join("");
 }
 
 // ---------- Presupuesto más reciente ----------
 async function cargarUltimo(){
-  const { data, error } = await supabase.from("presupuestos").select("*")
-    .eq("paciente_id", pacienteId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const [{ data, error }, { count }] = await Promise.all([
+    supabase.from("presupuestos").select("*").eq("paciente_id", pacienteId)
+      .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("presupuestos").select("id", { count: "exact", head: true }).eq("paciente_id", pacienteId)
+  ]);
+  nDocs = count || 0;
   if (error) return mostrarError(error);
+  renderBarra();
   if (!data) {
     pres = null; detalles = []; pagos = []; render();
-    return mostrar("Este paciente no tiene presupuestos. Usa \"+ Nuevo presupuesto\".");
+    return mostrar("Este paciente no tiene presupuestos. Use \"+ Nuevo presupuesto\".");
   }
   pres = data;
   await cargarDetalle();
 }
 
 async function cargarDetalle(){
-  const [{ data: det }, { data: pg }] = await Promise.all([
+  const [{ data: det }, { data: pg }, { data: us }] = await Promise.all([
     supabase.from("presupuesto_detalles").select("*").eq("presupuesto_id", pres.id),
-    supabase.from("pagos").select("*").eq("presupuesto_id", pres.id).order("fecha_pago")
+    supabase.from("pagos").select("*").eq("presupuesto_id", pres.id).order("fecha_pago"),
+    pres.usuario_id ? supabase.from("usuarios").select("nombres, apellidos").eq("id", pres.usuario_id).maybeSingle()
+                    : Promise.resolve({ data: null })
   ]);
   detalles = det || [];
   pagos = pg || [];
+  $("profesional").textContent = us ? `Dr(a). ${us.nombres} ${us.apellidos}` : "—";
   render();
 }
 
 function render(){
   if (!pres) {
     $("numero").textContent = ""; $("total").textContent = soles(0);
-    $("det").innerHTML = ""; $("pagos").innerHTML = ""; return;
+    $("det").innerHTML = ""; $("pagos_t").innerHTML = ""; $("nPrest").textContent = "0"; $("sumaPrest").textContent = soles(0);
+    return;
   }
   const pagado = pagos.filter(p => p.estado === "confirmado").reduce((s,p) => s + Number(p.monto), 0);
   const total = Number(pres.total);
+  const realizado = detalles.reduce((s,d) => s + Number(d.subtotal), 0);
   $("numero").textContent = "#" + pres.numero;
   $("total").textContent = soles(total);
   $("descuento").textContent = soles(pres.descuento);
-  $("pagado").textContent = soles(pagado);
+  $("realizado").textContent = soles(realizado);
+  $("abonado").textContent = soles(pagado);
   $("saldo").textContent = soles(total - pagado);
-  $("vence").textContent = pres.fecha_vencimiento ?? "—";
   $("estado").value = pres.estado ?? "pendiente";
+  $("vence").textContent = pres.fecha_vencimiento ?? "—";
   $("obs").value = pres.observaciones ?? "";
+  $("nPrest").textContent = detalles.length;
+  $("sumaPrest").textContent = soles(realizado);
 
   $("det").innerHTML = detalles.map(d => `<tr>
-      <td>${esc(d.descripcion)}</td><td>${esc(d.pieza)}</td>
-      <td class="r">${soles(d.precio_unitario)}</td><td class="r">${soles(d.descuento)}</td>
-      <td class="r">${soles(d.subtotal)}</td>
-      <td><button class="btn s" data-del="${d.id}">✕</button></td></tr>`).join("")
-    || '<tr><td colspan="6">Sin prestaciones</td></tr>';
+      <td><span class="pz">${esc(d.pieza) || "—"}</span></td><td>${esc(d.descripcion)}</td>
+      <td class="r">${soles(d.descuento)}</td><td class="r">${soles(d.subtotal)}</td>
+      <td><button class="btn sm" data-del="${d.id}">✕</button></td></tr>`).join("")
+    || '<tr><td colspan="5" style="color:#6b7280">Sin prestaciones</td></tr>';
 
-  $("pagos").innerHTML = pagos.map(p => `<tr style="${p.estado==="anulado"?"color:#999":""}">
-      <td>${new Date(p.fecha_pago).toLocaleDateString("es-PE")}</td>
-      <td>${esc(p.metodo_pago)}</td><td>${esc(p.referencia)}</td>
-      <td class="r">${soles(p.monto)}</td>
-      <td>${p.estado==="confirmado" ? `<button class="btn s" data-anular="${p.id}">Anular</button>` : esc(p.estado)}</td></tr>`).join("")
-    || '<tr><td colspan="5">Sin pagos</td></tr>';
+  $("pagos_t").innerHTML = pagos.map(p => `<tr style="${p.estado === "anulado" ? "color:#9ca3af" : ""}">
+      <td>${new Date(p.fecha_pago).toLocaleDateString("es-PE")}</td><td>${esc(p.metodo_pago)}</td>
+      <td>${esc(p.referencia)}</td><td class="r">${soles(p.monto)}</td>
+      <td>${p.estado === "confirmado" ? `<button class="btn sm" data-anular="${p.id}">Anular</button>` : esc(p.estado)}</td></tr>`).join("")
+    || '<tr><td colspan="5" style="color:#6b7280">Sin pagos</td></tr>';
 }
 
 async function recalcular(){
@@ -400,29 +446,27 @@ async function recalcular(){
 }
 
 $("det").addEventListener("click", async (e) => {
-  const b = e.target.closest("[data-del]");
-  if (!b) return;
+  const b = e.target.closest("[data-del]"); if (!b) return;
   const { error } = await supabase.from("presupuesto_detalles").delete().eq("id", b.dataset.del);
   if (error) return mostrarError(error);
   recalcular();
 });
 
 // ---------- Pagos ----------
+$("btnPago").onclick = () => $("pagos").scrollIntoView({ behavior: "smooth" });
 $("fPago").addEventListener("submit", async (e) => {
   e.preventDefault();
-  if (!pres) return mostrar("Primero crea un presupuesto.");
+  if (!pres) return mostrar("Primero cree un presupuesto.");
   const { error } = await supabase.from("pagos").insert({
-    paciente_id: pacienteId, presupuesto_id: pres.id,
-    monto: Number($("monto").value), metodo_pago: $("metodo").value,
-    referencia: $("ref").value || null, estado: "confirmado", usuario_id: uid
+    paciente_id: pacienteId, presupuesto_id: pres.id, monto: Number($("monto").value),
+    metodo_pago: $("metodo").value, referencia: $("ref").value || null, estado: "confirmado", usuario_id: uid
   });
   if (error) return mostrarError(error);
   e.target.reset();
   mostrar("Pago registrado.", true);
   cargarDetalle();
 });
-
-$("pagos").addEventListener("click", async (e) => {
+$("pagos_t").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-anular]");
   if (!b || !confirm("¿Anular este pago?")) return;
   const { error } = await supabase.from("pagos").update({ estado: "anulado" }).eq("id", b.dataset.anular);
@@ -430,26 +474,33 @@ $("pagos").addEventListener("click", async (e) => {
   cargarDetalle();
 });
 
-// ---------- Estado y nuevo presupuesto ----------
+// ---------- Estado, comentario y nuevo presupuesto ----------
 $("guardarEstado").onclick = async () => {
   if (!pres) return;
-  const cambios = { estado: $("estado").value, observaciones: $("obs").value || null };
+  const cambios = { estado: $("estado").value };
   const { error } = await supabase.from("presupuestos").update(cambios).eq("id", pres.id);
   if (error) return mostrarError(error);
   Object.assign(pres, cambios);
-  mostrar("Guardado.", true);
-  render();
+  mostrar("Datos guardados.", true);
 };
-
+$("guardarObs").onclick = async () => {
+  if (!pres) return;
+  const cambios = { observaciones: $("obs").value.trim() || null };
+  const { error } = await supabase.from("presupuestos").update(cambios).eq("id", pres.id);
+  if (error) return mostrarError(error);
+  Object.assign(pres, cambios);
+  mostrar("Comentario guardado.", true);
+};
 $("nuevo").onclick = async () => {
-  const vence = new Date(Date.now() + 30 * 86400000).toISOString().slice(0,10);
+  const vence = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
   const { data, error } = await supabase.from("presupuestos").insert({
     numero: "PRE-" + Date.now(), paciente_id: pacienteId, usuario_id: uid,
     fecha_vencimiento: vence, estado: "pendiente", subtotal: 0, descuento: 0, total: 0
   }).select().single();
   if (error) return mostrarError(error);
-  pres = data;
+  pres = data; nDocs++;
   mostrar("Presupuesto creado.", true);
+  renderBarra();
   await cargarDetalle();
 };
 
