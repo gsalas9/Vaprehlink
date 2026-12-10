@@ -244,6 +244,7 @@ import { supabase } from "./js/supabase.js";
 const ZONA = "America/Lima";
 const ESTADOS = {
   programada:  {t:"Programada",   bg:"#e5e7eb", col:"#9ca3af"},
+  notificado_wa:{t:"Notificado WA", bg:"#c7d2fe", col:"#4f46e5"},
   confirmada:  {t:"Confirmada",   bg:"#bfdbfe", col:"#1b8ccf"},
   en_espera:   {t:"En espera",    bg:"#fef9c3", col:"#eab308"},
   en_atencion: {t:"En atención",  bg:"#e9d5ff", col:"#8b5cf6"},
@@ -323,7 +324,7 @@ async function cargarDeSupabase(){
   const fin = new Date(inicio.getTime() + 86400000);
   let q = supabase.from("citas")
     .select(`id, paciente_id, odontologo_id, presupuesto_id, fecha_hora_inicio, fecha_hora_fin, estado,
-             pacientes(nombres, apellidos, tipo_documento, numero_documento),
+             pacientes(nombres, apellidos, tipo_documento, numero_documento, celular),
              odontologos(nombres, apellidos),
              actualizado:usuarios!actualizado_por(nombres, apellidos)`)
     .gte("fecha_hora_inicio", inicio.toISOString())
@@ -470,11 +471,29 @@ $("anulaciones").onclick = () => {
 };
 $("profesional").addEventListener("change", cargar);
 
+// Abre WhatsApp Web con el mensaje de confirmación ya escrito
+const DIAS_L = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+function abrirWhatsApp(id){
+  const c = citas.find(x => x.id === id);
+  if (!c) return;
+  const cel = String(c.pacientes?.celular ?? "").replace(/\D/g, "");
+  if (!cel) return alert("Este paciente no tiene celular registrado.");
+  const numero = cel.length === 9 ? "51" + cel : cel;   // Perú: 51 + número de 9 dígitos
+  const ymd = aYMD(new Date(c.fecha_hora_inicio));
+  const dow = new Date(ymd + "T12:00:00Z").getUTCDay();
+  const fechaTxt = `${DIAS_L[dow]} ${Number(ymd.slice(8))} de ${MESES[Number(ymd.slice(5,7)) - 1].toLowerCase()}`;
+  const doctor = c.odontologos ? `Dr(a). ${c.odontologos.nombres} ${c.odontologos.apellidos}` : "nuestro equipo";
+  const texto = `Hola ${c.pacientes?.nombres ?? ""}, te escribimos de Clínica Vapreh para confirmar tu cita del ` +
+    `${fechaTxt} a las ${hora(c.fecha_hora_inicio)} con ${doctor}. Esperamos tu respuesta.`;
+  window.open(`https://wa.me/${numero}?text=${encodeURIComponent(texto)}`, "_blank");
+}
+
 // Cambiar estado: actualiza citas y registra el cambio en citas_historial
 $("lista").addEventListener("change", async (e) => {
   const sel = e.target.closest("select[data-cita]");
   if (!sel) return;
   const id = sel.dataset.cita, anterior = sel.dataset.estado, nuevo = sel.value;
+  if (nuevo === "notificado_wa") abrirWhatsApp(id);
   const { error } = await supabase.from("citas")
     .update({ estado: nuevo, actualizado_por: uid }).eq("id", id);
   if (error) { alert("No se pudo cambiar el estado: " + error.message); cargar(); return; }
