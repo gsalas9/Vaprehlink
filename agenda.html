@@ -97,6 +97,24 @@ select{width:100%;height:34px;border:1px solid #d1d5db;border-radius:6px;padding
 .doc-row select{width:90px}
 .doc-row input{flex:1}
 
+
+#semana{display:none;overflow:auto;max-height:calc(100vh - 230px);padding:0 10px 20px}
+.grid-sem{display:grid;min-width:760px}
+.sh{text-align:center;padding:6px 4px;border-bottom:1px solid #e5e7eb;position:sticky;top:0;background:#fff;z-index:2;font-size:12px;color:#6b7280}
+.sh b{display:block;font-size:22px;color:#1f2937}
+.sh b.hoyc{color:#1b8ccf}
+.sh span{font-size:11px}
+.hcol{display:flex;flex-direction:column}
+.hl{height:22px;font-size:10px;color:#6b7280;text-align:right;padding-right:6px;transform:translateY(-6px)}
+.col{border-left:1px solid #e5e7eb}
+.sl{height:22px;box-sizing:border-box;border-bottom:1px dotted #eef0f3;cursor:pointer}
+.sl:hover{background:#eef4ff}
+.sl.almuerzo{background:#f3f4f6;cursor:default}
+.bloque{position:absolute;left:3px;right:3px;border-left:4px solid #999;border-radius:5px;font-size:11px;overflow:hidden;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.bloque .txt{padding:3px 6px;font-weight:600;line-height:1.2;pointer-events:none}
+.h-top,.h-bot{position:absolute;left:0;right:0;height:7px;cursor:ns-resize}
+.h-top{top:0}
+.h-bot{bottom:0}
 </style>
 </head>
 <body>
@@ -132,8 +150,8 @@ select{width:100%;height:34px;border:1px solid #d1d5db;border-radius:6px;padding
       <button class="btn" id="btnBuscar">🔍 Buscar</button>
       <button class="btn" id="btnHoy">Hoy</button>
       <div class="seg">
-        <button class="on">Diaria</button>
-        <button title="Próximamente">Semanal</button>
+        <button class="on" id="btnDia">Diaria</button>
+        <button id="btnSem">Semanal</button>
         <button title="Próximamente">Global</button>
       </div>
       <button class="btn azul" id="btnAgendar">+ Agendar</button>
@@ -141,10 +159,20 @@ select{width:100%;height:34px;border:1px solid #d1d5db;border-radius:6px;padding
 
     <div class="encab"><span>Hora</span><span>Paciente</span><span>Doctor</span><span>Estado de la cita</span><span>Situación</span><span></span></div>
     <div id="lista"></div>
+    <div id="semana"></div>
     <div class="vacio" id="vacio" style="display:none">No hay citas para los filtros seleccionados.</div>
     <div id="error"></div>
   </section>
 </div>
+
+<div class="modal" id="modalOdo"><div class="caja" style="width:min(380px,94vw)">
+  <div class="mh"><b>Seleccionar profesional</b><button class="ico" id="odoCerrar">✕</button></div>
+  <div id="odoLista"></div>
+</div></div>
+<div class="modal" id="popCita"><div class="caja" style="width:min(380px,94vw)">
+  <div class="mh"><b>Cita</b><button class="ico" id="popCerrar">✕</button></div>
+  <div id="popCuerpo"></div>
+</div></div>
 
 <div class="modal" id="modalCita">
   <div class="caja wiz">
@@ -272,6 +300,7 @@ let ultimaActividad = Date.now();
 
 // ---------- Fecha y calendario ----------
 function mostrarTitulo(){
+  if (typeof vista !== "undefined" && vista === "semanal") return mostrarTituloSemana();
   const [y,m,d] = fecha.split("-").map(Number);
   const dia = DIAS[new Date(Date.UTC(y,m-1,d)).getUTCDay()];
   $("titulo").textContent = `${dia} ${d} de ${MESES[m-1].toLowerCase()}`;
@@ -309,6 +338,7 @@ const R2_BASE = "https://pub-37f8a39c117247e19e0660b60e1259a9.r2.dev"; // <- URL
 const cacheAnios = {};
 
 async function cargar(){
+  if (typeof vista !== "undefined" && vista === "semanal") return cargarSemana().catch(e => { $("error").textContent = "Error: " + e.message; });
   $("error").textContent = "";
   try {
     if (fecha.slice(0, 4) === ANIO_ACTUAL) await cargarDeSupabase();
@@ -474,7 +504,7 @@ $("profesional").addEventListener("change", cargar);
 // Abre WhatsApp Web con el mensaje de confirmación ya escrito
 const DIAS_L = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
 function abrirWhatsApp(id){
-  const c = citas.find(x => x.id === id);
+  const c = [...citas, ...(typeof citasSemana !== "undefined" ? citasSemana : [])].find(x => x.id === id);
   if (!c) return;
   const cel = String(c.pacientes?.celular ?? "").replace(/\D/g, "");
   if (!cel) return alert("Este paciente no tiene celular registrado.");
@@ -483,8 +513,7 @@ function abrirWhatsApp(id){
   const dow = new Date(ymd + "T12:00:00Z").getUTCDay();
   const fechaTxt = `${DIAS_L[dow]} ${Number(ymd.slice(8))} de ${MESES[Number(ymd.slice(5,7)) - 1].toLowerCase()}`;
   const doctor = c.odontologos ? `Dr(a). ${c.odontologos.nombres} ${c.odontologos.apellidos}` : "nuestro equipo";
-  const paciente = `${c.pacientes?.nombres ?? ""} ${c.pacientes?.apellidos ?? ""}`.trim();
-  const texto = `Hola ${paciente}, te escribimos de Clínica Vapreh para confirmar tu cita del ` +
+  const texto = `Hola ${c.pacientes?.nombres ?? ""}, te escribimos de Clínica Vapreh para confirmar tu cita del ` +
     `${fechaTxt} a las ${hora(c.fecha_hora_inicio)} con ${doctor}. Esperamos tu respuesta.`;
   window.open(`https://wa.me/${numero}?text=${encodeURIComponent(texto)}`, "_blank");
 }
@@ -510,6 +539,186 @@ $("lista").addEventListener("change", async (e) => {
 setInterval(() => {
   if (Date.now() - ultimaActividad >= 40000) { ultimaActividad = Date.now(); cargar(); }
 }, 5000);
+
+// ---------- Vista semanal ----------
+const SLOT = 22, H0 = 9 * 60, H1 = 20 * 60;   // bloques de 15 min de 09:00 a 19:45
+let vista = "diaria", semanaOdo = "", citasSemana = [], drag = null, ignorarClick = false;
+const DIAS_CORTOS = ["LUN","MAR","MIÉ","JUE","VIE","SÁB"];
+const diaDe = (c) => aYMD(new Date(c.fecha_hora_inicio));
+const rangoCita = (c) => {
+  const a = aMin(hora(c.fecha_hora_inicio));
+  return [a, c.fecha_hora_fin ? aMin(hora(c.fecha_hora_fin)) : a + 30];
+};
+
+function mostrarTituloSemana(){
+  const ini = lunesDe(fecha), fin = sumaDias(ini, 5);
+  $("titulo").textContent = `Semana del ${Number(ini.slice(8))} al ${Number(fin.slice(8))} de ${MESES[Number(fin.slice(5,7)) - 1].toLowerCase()}`;
+  const od = [...$("profesional").options].find(o => o.value === semanaOdo);
+  $("contador").textContent = `${od ? od.textContent : ""} · ${citasSemana.length} citas esta semana`;
+}
+
+async function cargarSemana(){
+  const ini = lunesDe(fecha), fin = sumaDias(ini, 5);
+  const { data, error } = await supabase.from("citas")
+    .select(`id, paciente_id, odontologo_id, fecha_hora_inicio, fecha_hora_fin, estado,
+             pacientes(nombres, apellidos, celular), odontologos(nombres, apellidos)`)
+    .eq("odontologo_id", semanaOdo)
+    .gte("fecha_hora_inicio", `${ini}T00:00:00-05:00`)
+    .lt("fecha_hora_inicio", `${fin}T23:59:59-05:00`)
+    .order("fecha_hora_inicio");
+  if (error) throw error;
+  citasSemana = data || [];
+  mostrarTituloSemana();
+  renderSemana();
+}
+
+function renderSemana(){
+  const ini = lunesDe(fecha);
+  const dias = [0,1,2,3,4,5].map(i => sumaDias(ini, i));
+  const cab = `<div class="sh"></div>` + dias.map((d,i) => {
+    const n = citasSemana.filter(c => diaDe(c) === d).length;
+    return `<div class="sh"><small>${DIAS_CORTOS[i]}</small><b class="${d === hoy ? "hoyc" : ""}">${Number(d.slice(8))}</b><span>${n} citas</span></div>`;
+  }).join("");
+  let horas = "";
+  for (let t = H0; t < H1; t += 15) horas += `<div class="hl">${t % 60 === 0 ? hm(t) : ""}</div>`;
+  const cols = dias.map(d => {
+    let slots = "";
+    for (let t = H0; t < H1; t += 15) {
+      const bloq = t >= 13 * 60 && t < 15 * 60;   // hora de almuerzo
+      slots += `<div class="sl ${bloq ? "almuerzo" : ""}" data-d="${d}" data-h="${hm(t)}"></div>`;
+    }
+    const bloques = citasSemana.filter(c => diaDe(c) === d).map(c => {
+      const [a, b] = rangoCita(c);
+      const e = ESTADOS[c.estado] || ESTADOS.programada;
+      const nombre = `${c.pacientes?.nombres ?? ""} ${c.pacientes?.apellidos ?? ""}`.trim();
+      return `<div class="bloque" data-cita="${c.id}" style="top:${(a - H0) / 15 * SLOT}px;height:${(b - a) / 15 * SLOT - 2}px;background:${e.bg};border-left-color:${e.col}">
+        <div class="h-top"></div><div class="txt">${esc(nombre)}<br><span style="font-weight:400">${hora(c.fecha_hora_inicio)}</span></div><div class="h-bot"></div></div>`;
+    }).join("");
+    return `<div class="col" style="position:relative">${slots}${bloques}</div>`;
+  }).join("");
+  $("semana").innerHTML = `<div class="grid-sem" style="grid-template-columns:56px repeat(6,1fr)">${cab}<div class="hcol">${horas}</div>${cols}</div>`;
+}
+
+function setVista(v){
+  vista = v;
+  $("semana").style.display = v === "semanal" ? "block" : "none";
+  document.querySelector(".encab").style.display = v === "semanal" ? "none" : "";
+  $("lista").style.display = v === "semanal" ? "none" : "";
+  $("vacio").style.display = "none";
+  $("btnDia").classList.toggle("on", v === "diaria");
+  $("btnSem").classList.toggle("on", v === "semanal");
+}
+
+// Botón Semanal: primero elegir profesional
+$("btnSem").onclick = () => {
+  $("odoLista").innerHTML = [...$("profesional").options].filter(o => o.value)
+    .map(o => `<div class="pac-item" data-o="${o.value}">${esc(o.textContent)}</div>`).join("");
+  $("modalOdo").classList.add("abierto");
+};
+$("odoCerrar").onclick = () => $("modalOdo").classList.remove("abierto");
+$("odoLista").onclick = (e) => {
+  const it = e.target.closest("[data-o]"); if (!it) return;
+  semanaOdo = it.dataset.o;
+  $("profesional").value = semanaOdo;
+  $("modalOdo").classList.remove("abierto");
+  setVista("semanal");
+  cargar();
+};
+$("btnDia").onclick = () => { setVista("diaria"); cargar(); };
+
+// Navegación: en semanal avanza de 7 en 7 días
+function moverPeriodo(n){
+  fecha = sumaDias(fecha, n); calMes = fecha.slice(0,7).split("-").map(Number);
+  mostrarTitulo(); renderCal(); cargar();
+}
+$("prev").onclick = () => moverPeriodo(vista === "semanal" ? -7 : -1);
+$("next").onclick = () => moverPeriodo(vista === "semanal" ? 7 : 1);
+
+// Cambio de estado (común para la diaria y la semanal)
+async function cambiarEstado(id, anterior, nuevo){
+  if (nuevo === "notificado_wa") abrirWhatsApp(id);
+  const { error } = await supabase.from("citas").update({ estado: nuevo, actualizado_por: uid }).eq("id", id);
+  if (error) { alert("No se pudo cambiar el estado: " + error.message); return cargar(); }
+  await supabase.from("citas_historial").insert({ cita_id: id, usuario_id: uid, accion: "actualizacion",
+    campo_modificado: "estado", valor_anterior: anterior, valor_nuevo: nuevo });
+  cargar();
+}
+
+function abrirPopup(c){
+  const nombre = `${c.pacientes?.nombres ?? ""} ${c.pacientes?.apellidos ?? ""}`.trim();
+  const opc = Object.entries(ESTADOS).map(([k,v]) => `<option value="${k}" ${k === c.estado ? "selected" : ""}>${v.t}</option>`).join("");
+  $("popCuerpo").innerHTML = `<div style="font-weight:600;font-size:15px">${esc(nombre)}</div>
+    <div class="doc">${hora(c.fecha_hora_inicio)} – ${c.fecha_hora_fin ? hora(c.fecha_hora_fin) : ""}${c.odontologos ? " · Dr(a). " + esc(c.odontologos.apellidos) : ""}</div>
+    <label style="display:block;margin-top:12px;font-size:12px">Estado de la cita
+      <select id="popEstado" style="width:100%;height:34px;margin-top:4px">${opc}</select></label>
+    <div class="acciones"><a class="btn" href="presupuesto.html?paciente=${c.paciente_id}">Ver presupuesto</a></div>`;
+  $("popEstado").onchange = () => {
+    $("popCita").classList.remove("abierto");
+    cambiarEstado(c.id, c.estado, $("popEstado").value);
+  };
+  $("popCita").classList.add("abierto");
+}
+$("popCerrar").onclick = () => $("popCita").classList.remove("abierto");
+$("popCita").addEventListener("click", (e) => { if (e.target.id === "popCita") $("popCita").classList.remove("abierto"); });
+
+// Agendar desde un bloque vacío: fecha y hora preseleccionadas
+function abrirAgendarDesde(dia, hr){
+  $("btnAgendar").click();
+  wiz.odo = semanaOdo; wiz.dia = dia; wiz.hora = hr; wiz.semIni = lunesDe(dia);
+  $("fOdo").value = semanaOdo;
+  renderDias(); renderHoras();
+}
+
+// Clic en un bloque vacío o en una cita
+$("semana").addEventListener("click", (e) => {
+  if (ignorarClick) return;
+  const sl = e.target.closest(".sl");
+  if (sl && !sl.classList.contains("almuerzo")) return abrirAgendarDesde(sl.dataset.d, sl.dataset.h);
+  const b = e.target.closest(".bloque");
+  if (b) {
+    const c = citasSemana.find(x => x.id === b.dataset.cita);
+    if (c) abrirPopup(c);
+  }
+});
+
+// Arrastrar los bordes superior o inferior para cambiar la duración / hora de inicio
+$("semana").addEventListener("pointerdown", (e) => {
+  const h = e.target.closest(".h-top,.h-bot"); if (!h) return;
+  e.preventDefault();
+  const el = h.closest(".bloque");
+  const c = citasSemana.find(x => x.id === el.dataset.cita);
+  const [a, b] = rangoCita(c);
+  drag = { c, el, tipo: h.classList.contains("h-top") ? "top" : "bot", y0: e.clientY, a, b, na: a, nb: b, moved: false };
+});
+document.addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  const n = Math.round((e.clientY - drag.y0) / SLOT);
+  if (n !== 0) drag.moved = true;
+  if (drag.tipo === "top") drag.na = Math.min(drag.b - 15, Math.max(H0, drag.a + n * 15));
+  else drag.nb = Math.max(drag.a + 15, Math.min(H1, drag.b + n * 15));
+  drag.el.style.top = (drag.na - H0) / 15 * SLOT + "px";
+  drag.el.style.height = (drag.nb - drag.na) / 15 * SLOT - 2 + "px";
+});
+document.addEventListener("pointerup", async () => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (!d.moved) return;
+  ignorarClick = true; setTimeout(() => ignorarClick = false, 0);
+  if (d.na === d.a && d.nb === d.b) return renderSemana();
+  const dia = diaDe(d.c);
+  const choque = citasSemana.some(x => x.id !== d.c.id && !["cancelada","no_asistio"].includes(x.estado) &&
+    diaDe(x) === dia && (() => { const [xa, xb] = rangoCita(x); return d.na < xb && xa < d.nb; })());
+  if (choque) { alert("Ese cambio se cruza con otra cita."); return renderSemana(); }
+  const ini = new Date(`${dia}T${hm(d.na)}:00-05:00`), fin = new Date(`${dia}T${hm(d.nb)}:00-05:00`);
+  const { error } = await supabase.from("citas").update({
+    fecha_hora_inicio: ini.toISOString(), fecha_hora_fin: fin.toISOString(), actualizado_por: uid
+  }).eq("id", d.c.id);
+  if (error) alert("No se pudo cambiar el horario: " + error.message);
+  else await supabase.from("citas_historial").insert({ cita_id: d.c.id, usuario_id: uid, accion: "actualizacion",
+    campo_modificado: "horario", valor_anterior: `${hora(d.c.fecha_hora_inicio)}-${hora(d.c.fecha_hora_fin)}`,
+    valor_nuevo: `${hm(d.na)}-${hm(d.nb)}` });
+  cargar();
+});
 
 // ---------- Inicio ----------
 async function iniciar(){
