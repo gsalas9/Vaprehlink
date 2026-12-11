@@ -505,7 +505,20 @@ $("anulaciones").onclick = () => {
   activos = new Set(["cancelada"]);
   render();
 };
-$("profesional").addEventListener("change", cargar);
+$("profesional").addEventListener("change", () => {
+  if (vista === "semanal") {
+    // En la vista semanal el filtro de profesional cambia la agenda que se muestra
+    semanaOdo = $("profesional").value;
+    if (!semanaOdo) {
+      citasSemana = [];
+      $("semana").innerHTML = '<div class="vacio">Seleccione un profesional para ver su agenda semanal.</div>';
+      $("contador").textContent = "";
+      $("anulaciones").textContent = "0 citas anuladas";
+      return;
+    }
+  }
+  cargar();
+});
 
 // Abre WhatsApp Web con el mensaje de confirmación ya escrito
 const DIAS_L = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
