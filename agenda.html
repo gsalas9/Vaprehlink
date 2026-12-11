@@ -165,6 +165,11 @@ select{width:100%;height:34px;border:1px solid #d1d5db;border-radius:6px;padding
   </section>
 </div>
 
+<div class="modal" id="modalConf"><div class="caja" style="width:min(420px,94vw)">
+  <div class="mh"><b>Confirmar cambio</b></div>
+  <div id="confTexto" style="font-size:14px;line-height:1.5"></div>
+  <div class="acciones"><button class="btn" id="confNo">Cancelar</button><button class="btn azul" id="confSi">Confirmar</button></div>
+</div></div>
 <div class="modal" id="modalOdo"><div class="caja" style="width:min(380px,94vw)">
   <div class="mh"><b>Seleccionar profesional</b><button class="ico" id="odoCerrar">✕</button></div>
   <div id="odoLista"></div>
@@ -443,6 +448,7 @@ function renderFiltros(conteo){
 }
 
 function render(){
+  if (vista === "semanal") return renderSemana();
   const conteo = {};
   citas.forEach(c => conteo[c.estado] = (conteo[c.estado] || 0) + 1);
   renderFiltros(conteo);
@@ -573,10 +579,14 @@ async function cargarSemana(){
 }
 
 function renderSemana(){
+  const conteo = {};
+  citasSemana.forEach(c => conteo[c.estado] = (conteo[c.estado] || 0) + 1);
+  renderFiltros(conteo);
+  $("anulaciones").textContent = `${conteo.cancelada || 0} citas anuladas`;
   const ini = lunesDe(fecha);
   const dias = [0,1,2,3,4,5].map(i => sumaDias(ini, i));
   const cab = `<div class="sh"></div>` + dias.map((d,i) => {
-    const n = citasSemana.filter(c => diaDe(c) === d).length;
+    const n = citasSemana.filter(c => diaDe(c) === d && activos.has(c.estado)).length;
     return `<div class="sh"><small>${DIAS_CORTOS[i]}</small><b class="${d === hoy ? "hoyc" : ""}">${Number(d.slice(8))}</b><span>${n} citas</span></div>`;
   }).join("");
   let horas = "";
@@ -587,7 +597,7 @@ function renderSemana(){
       const bloq = t >= 13 * 60 && t < 15 * 60;   // hora de almuerzo
       slots += `<div class="sl ${bloq ? "almuerzo" : ""}" data-d="${d}" data-h="${hm(t)}"></div>`;
     }
-    const bloques = citasSemana.filter(c => diaDe(c) === d).map(c => {
+    const bloques = citasSemana.filter(c => diaDe(c) === d && activos.has(c.estado)).map(c => {
       const [a, b] = rangoCita(c);
       const e = ESTADOS[c.estado] || ESTADOS.programada;
       const nombre = `${c.pacientes?.nombres ?? ""} ${c.pacientes?.apellidos ?? ""}`.trim();
@@ -709,16 +719,35 @@ document.addEventListener("pointerup", async () => {
   const choque = citasSemana.some(x => x.id !== d.c.id && !["cancelada","no_asistio"].includes(x.estado) &&
     diaDe(x) === dia && (() => { const [xa, xb] = rangoCita(x); return d.na < xb && xa < d.nb; })());
   if (choque) { alert("Ese cambio se cruza con otra cita."); return renderSemana(); }
-  const ini = new Date(`${dia}T${hm(d.na)}:00-05:00`), fin = new Date(`${dia}T${hm(d.nb)}:00-05:00`);
+  return pedirConfirmacion(d, dia);
+});
+
+let cambioPend = null;
+function pedirConfirmacion(d, dia){
+  cambioPend = { d, dia };
+  const nom = `${d.c.pacientes?.nombres ?? ""} ${d.c.pacientes?.apellidos ?? ""}`.trim();
+  $("confTexto").innerHTML = `¿Confirmar el cambio de horario de <b>${esc(nom)}</b>?<br>
+    <span class="doc">Antes: ${hm(d.a)} – ${hm(d.b)} &nbsp;→&nbsp; Ahora: ${hm(d.na)} – ${hm(d.nb)}</span>`;
+  $("modalConf").classList.add("abierto");
+}
+$("confNo").onclick = () => {
+  cambioPend = null;
+  $("modalConf").classList.remove("abierto");
+  renderSemana();   // devuelve la cita a su lugar original
+};
+$("confSi").onclick = async () => {
+  const p = cambioPend; cambioPend = null;
+  $("modalConf").classList.remove("abierto");
+  if (!p) return;
+  const ini = new Date(`${p.dia}T${hm(p.d.na)}:00-05:00`), fin = new Date(`${p.dia}T${hm(p.d.nb)}:00-05:00`);
   const { error } = await supabase.from("citas").update({
     fecha_hora_inicio: ini.toISOString(), fecha_hora_fin: fin.toISOString(), actualizado_por: uid
-  }).eq("id", d.c.id);
+  }).eq("id", p.d.c.id);
   if (error) alert("No se pudo cambiar el horario: " + error.message);
-  else await supabase.from("citas_historial").insert({ cita_id: d.c.id, usuario_id: uid, accion: "actualizacion",
-    campo_modificado: "horario", valor_anterior: `${hora(d.c.fecha_hora_inicio)}-${hora(d.c.fecha_hora_fin)}`,
-    valor_nuevo: `${hm(d.na)}-${hm(d.nb)}` });
+  else await supabase.from("citas_historial").insert({ cita_id: p.d.c.id, usuario_id: uid, accion: "actualizacion",
+    campo_modificado: "horario", valor_anterior: `${hm(p.d.a)}-${hm(p.d.b)}`, valor_nuevo: `${hm(p.d.na)}-${hm(p.d.nb)}` });
   cargar();
-});
+};
 
 // ---------- Inicio ----------
 async function iniciar(){
