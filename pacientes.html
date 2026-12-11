@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Datos del paciente</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;color:#1f2937;background:#f5f7fa}
+.top{display:flex;align-items:center;gap:14px;padding:14px 20px;background:#fff;border-bottom:1px solid #e5e7eb;flex-wrap:wrap}
+.av{width:44px;height:44px;border-radius:50%;background:#dbeafe;color:#1b8ccf;display:flex;align-items:center;justify-content:center;font-weight:700}
+.nm{font-size:18px;font-weight:700}
+.mt{font-size:12px;color:#6b7280}
+.sp{flex:1}
+.btn{height:34px;padding:0 14px;border:1px solid #d1d5db;background:#fff;border-radius:6px;cursor:pointer;font-size:13px;color:#1f2937;text-decoration:none;display:inline-flex;align-items:center}
+.btn:hover{background:#f3f4f6}
+.btn.azul{background:#1b8ccf;color:#fff;border-color:#1b8ccf}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.buscar{position:relative}
+.buscar input{height:34px;width:260px;border:1px solid #d1d5db;border-radius:6px;padding:0 10px;font-size:13px}
+#resBuscar{position:absolute;top:38px;left:0;width:340px;background:#fff;border:1px solid #d1d5db;border-radius:6px;box-shadow:0 4px 10px rgba(0,0,0,.12);z-index:20;display:none;max-height:300px;overflow:auto}
+#resBuscar div{padding:8px 10px;border-bottom:1px solid #eef0f3;cursor:pointer;font-size:13px}
+#resBuscar div:hover{background:#eef4ff}
+.tabs{display:flex;gap:4px;padding:0 20px;background:#fff;border-bottom:1px solid #e5e7eb}
+.tabs a,.tabs span{padding:12px 14px;font-size:13px;color:#6b7280;text-decoration:none;border-bottom:3px solid transparent}
+.tabs a.on{color:#1b8ccf;font-weight:600;border-bottom-color:#1b8ccf;background:#eef4ff}
+.tabs span{opacity:.5;cursor:not-allowed}
+.wrap{display:flex;min-height:calc(100vh - 180px)}
+.side{width:220px;background:#fff;border-right:1px solid #e5e7eb;padding:14px 10px;flex-shrink:0}
+.side h5{margin:4px 8px 10px;font-size:11px;color:#6b7280;letter-spacing:.5px}
+.side .it{padding:9px 12px;border-radius:6px;cursor:pointer;font-size:13px;margin-bottom:4px}
+.side .it.on{background:#fff;border:1px solid #d1d5db;font-weight:600}
+main{flex:1;padding:20px 28px;min-width:0}
+.ttl{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.ttl h2{margin:0;font-size:20px;font-weight:600}
+h4{margin:22px 0 10px;font-size:13px;color:#374151;border-top:1px solid #e5e7eb;padding-top:16px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 18px}
+label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:#374151}
+label .req{color:#dc2626}
+input,select{height:36px;border:1px solid #d1d5db;border-radius:6px;padding:0 10px;font-size:13px;font-family:inherit;background:#fff;width:100%}
+.tel{display:flex;gap:6px}
+.tel span{height:36px;display:flex;align-items:center;padding:0 10px;border:1px solid #d1d5db;border-radius:6px;background:#f9fafb;font-size:13px}
+.chk{flex-direction:row;align-items:center;gap:8px;font-size:13px;margin-top:22px}
+.chk input{width:auto;height:auto}
+#msg{margin-top:16px;font-size:13px;min-height:18px}
+.err{color:#c00}
+.ok{color:#16a34a}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #eef0f3}
+th{color:#6b7280;font-size:12px}
+.vacio{color:#6b7280;padding:18px 0}
+</style>
+</head>
+<body>
+
+<script type="module" src="./js/header.js"></script>
+
+<div class="top">
+  <div class="av" id="av">+</div>
+  <div>
+    <div class="nm" id="nm">Nuevo paciente</div>
+    <div class="mt" id="mt">Complete los datos y guarde</div>
+  </div>
+  <span class="sp"></span>
+  <div class="buscar">
+    <input id="buscarPac" placeholder="Buscar paciente para editar">
+    <div id="resBuscar"></div>
+  </div>
+  <button class="btn" id="btnNuevo">+ Nuevo paciente</button>
+  <a class="btn" id="linkAgenda" href="agenda.html">📅 Agendar</a>
+</div>
+
+<div class="tabs">
+  <a class="on" href="pacientes.html" id="tabDatos">Datos administrativos</a>
+  <a href="#" id="tabTrat">Tratamientos</a>
+  <span>Resumen</span>
+  <span>Ficha clínica</span>
+  <span>Pagos y facturas</span>
+</div>
+
+<div class="wrap">
+  <aside class="side">
+    <h5>DATOS ADMINISTRATIVOS</h5>
+    <div class="it on" data-v="datos">Datos personales</div>
+    <div class="it" data-v="citas">Citas</div>
+  </aside>
+
+  <main>
+    <!-- Datos personales: alta y edición -->
+    <section id="vDatos">
+      <div class="ttl">
+        <h2>Datos personales</h2>
+        <button class="btn azul" id="btnGuardar">Guardar datos</button>
+      </div>
+
+      <form id="form">
+        <h4 style="margin-top:0;border:0;padding:0">Datos requeridos</h4>
+        <div class="grid">
+          <label>Tipo de documento <span class="req">*</span>
+            <select id="tipo"><option>DNI</option><option>CE</option><option>Pasaporte</option></select></label>
+          <label>Número de documento <span class="req">*</span>
+            <input id="doc" inputmode="numeric"></label>
+          <label>Sexo <span class="req">*</span>
+            <select id="sexo"><option value="">Seleccionar</option><option value="F">Femenino</option><option value="M">Masculino</option></select></label>
+          <label>Nombre legal <span class="req">*</span><input id="nombres"></label>
+          <label>Apellidos <span class="req">*</span><input id="apellidos"></label>
+          <label>Fecha de nacimiento <span class="req">*</span><input type="date" id="nac"></label>
+          <label>Distrito <span class="req">*</span>
+            <select id="distrito"></select></label>
+          <label>Teléfono móvil <span class="req">*</span>
+            <div class="tel"><span>🇵🇪 +51</span><input id="cel" inputmode="numeric" maxlength="9" placeholder="9 dígitos"></div></label>
+          <label>Estado del paciente
+            <select id="estado">
+              <option>Paciente nuevo</option><option>Tratamiento en curso</option>
+              <option>Tratamiento terminado</option><option>Tratamiento abandonado</option>
+            </select></label>
+        </div>
+
+        <h4>Datos opcionales</h4>
+        <div class="grid">
+          <label>Email <input type="email" id="email"></label>
+          <label>Dirección <input id="direccion"></label>
+          <label class="chk"><input type="checkbox" id="activo" checked> Paciente activo</label>
+        </div>
+        <div id="msg"></div>
+      </form>
+    </section>
+
+    <!-- Citas del paciente -->
+    <section id="vCitas" hidden>
+      <div class="ttl"><h2>Citas</h2></div>
+      <table>
+        <thead><tr><th>Fecha</th><th>Hora</th><th>Odontólogo</th><th>Estado</th></tr></thead>
+        <tbody id="citasT"></tbody>
+      </table>
+      <div class="vacio" id="citasVacio"></div>
+    </section>
+  </main>
+</div>
+
+<script type="module">
+import { supabase } from "./js/supabase.js";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
+  (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pid = new URLSearchParams(location.search).get("id");
+
+// Lista de distritos: alfabético, y al final "Otro distrito", "Otra ciudad" y "Extranjero"
+const DISTRITOS = ["Arequipa (Cercado)","Cayma","Characato","Hunter","J. L. B. y Rivero","Mariano Melgar",
+  "Paucarpata","Sabandía","Sachaca","Socabaya","Tiabaya","Yanahuara","Otro distrito","Otra ciudad","Extranjero"];
+$("distrito").innerHTML = '<option value="">Seleccionar</option>' + DISTRITOS.map(d => `<option>${d}</option>`).join("");
+
+const mostrar = (t, ok = false) => { $("msg").className = ok ? "ok" : "err"; $("msg").textContent = t; };
+
+// ---------- Cargar paciente (edición) ----------
+async function cargarPaciente(){
+  if (!pid) return;
+  const { data, error } = await supabase.from("pacientes").select("*").eq("id", pid).single();
+  if (error) return mostrar("Error: " + error.message);
+  $("tipo").value = data.tipo_documento ?? "DNI";
+  $("doc").value = data.numero_documento ?? "";
+  $("sexo").value = data.sexo ?? "";
+  $("nombres").value = data.nombres ?? "";
+  $("apellidos").value = data.apellidos ?? "";
+  $("nac").value = data.fecha_nacimiento ?? "";
+  $("distrito").value = data.distrito ?? "";
+  $("cel").value = data.celular ?? "";
+  $("estado").value = data.estado ?? "Paciente nuevo";
+  $("email").value = data.email ?? "";
+  $("direccion").value = data.direccion ?? "";
+  $("activo").checked = data.activo !== false;
+
+  $("nm").textContent = `${data.nombres} ${data.apellidos}`.toUpperCase();
+  $("av").textContent = (data.nombres || "?")[0].toUpperCase();
+  $("mt").textContent = `ID ${data.id.slice(0,8)} · ${data.tipo_documento ?? "DNI"} ${data.numero_documento ?? ""}`;
+  $("tabTrat").href = `presupuesto.html?paciente=${pid}`;
+  $("linkAgenda").href = "agenda.html";
+  $("btnGuardar").textContent = "Guardar cambios";
+}
+
+// ---------- Guardar (alta o edición) ----------
+function leerFormulario(){
+  return {
+    tipo_documento: $("tipo").value,
+    numero_documento: $("doc").value.trim(),
+    nombres: $("nombres").value.trim(),
+    apellidos: $("apellidos").value.trim(),
+    fecha_nacimiento: $("nac").value || null,
+    sexo: $("sexo").value || null,
+    distrito: $("distrito").value || null,
+    celular: $("cel").value.trim() || null,
+    estado: $("estado").value,
+    email: $("email").value.trim() || null,
+    direccion: $("direccion").value.trim() || null,
+    activo: $("activo").checked
+  };
+}
+
+$("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const d = leerFormulario();
+  const faltan = !d.numero_documento || !d.nombres || !d.apellidos || !d.fecha_nacimiento ||
+                 !d.sexo || !d.distrito || !d.celular;
+  if (faltan) return mostrar("Complete los campos obligatorios (*).");
+  if (!/^9\d{8}$/.test(d.celular)) return mostrar("El teléfono móvil debe tener 9 dígitos y empezar con 9.");
+
+  mostrar("Guardando...", true);
+  if (pid) {
+    const { error } = await supabase.from("pacientes").update(d).eq("id", pid);
+    if (error) return mostrar("Error: " + (error.code === "23505" ? "Ya existe un paciente con ese documento." : error.message));
+    mostrar("Datos actualizados.", true);
+    cargarPaciente();
+  } else {
+    const { data, error } = await supabase.from("pacientes").insert(d).select("id").single();
+    if (error) return mostrar("Error: " + (error.code === "23505" ? "Ya existe un paciente con ese documento." : error.message));
+    location.href = `pacientes.html?id=${data.id}`;   // abre la ficha del paciente recién creado
+  }
+});
+
+// ---------- Buscar paciente existente ----------
+let timerBusq = null;
+$("buscarPac").addEventListener("input", () => {
+  clearTimeout(timerBusq);
+  const t = $("buscarPac").value.trim();
+  if (t.length < 2) { $("resBuscar").style.display = "none"; return; }
+  timerBusq = setTimeout(async () => {
+    const pal = t.replace(/[,()]/g, "").split(/\s+/)[0];
+    const { data } = await supabase.from("pacientes").select("id, nombres, apellidos, numero_documento")
+      .or(`nombres.ilike.%${pal}%,apellidos.ilike.%${pal}%,numero_documento.ilike.%${pal}%`).limit(10);
+    $("resBuscar").innerHTML = (data || []).map(p =>
+      `<div data-id="${p.id}">${esc(p.nombres)} ${esc(p.apellidos)} <span style="color:#6b7280">${esc(p.numero_documento ?? "")}</span></div>`
+    ).join("") || '<div style="color:#6b7280">Sin resultados</div>';
+    $("resBuscar").style.display = "block";
+  }, 250);
+});
+$("resBuscar").addEventListener("click", (e) => {
+  const it = e.target.closest("[data-id]"); if (it) location.href = `pacientes.html?id=${it.dataset.id}`;
+});
+$("btnNuevo").onclick = () => { location.href = "pacientes.html"; };
+
+// ---------- Pestaña Citas ----------
+document.querySelectorAll(".side .it").forEach(it => it.onclick = async () => {
+  document.querySelectorAll(".side .it").forEach(x => x.classList.remove("on"));
+  it.classList.add("on");
+  const esCitas = it.dataset.v === "citas";
+  $("vDatos").hidden = esCitas;
+  $("vCitas").hidden = !esCitas;
+  if (esCitas) await cargarCitas();
+});
+
+async function cargarCitas(){
+  if (!pid) { $("citasT").innerHTML = ""; $("citasVacio").textContent = "Guarde el paciente para ver sus citas."; return; }
+  const { data, error } = await supabase.from("citas")
+    .select("fecha_hora_inicio, estado, odontologos(nombres, apellidos)")
+    .eq("paciente_id", pid).order("fecha_hora_inicio", { ascending: false });
+  if (error) return mostrar("Error: " + error.message);
+  const f = (iso, o) => new Date(iso).toLocaleString("es-PE", { timeZone: "America/Lima", ...o });
+  $("citasT").innerHTML = (data || []).map(c => `<tr>
+    <td>${f(c.fecha_hora_inicio, { day: "2-digit", month: "2-digit", year: "numeric" })}</td>
+    <td>${f(c.fecha_hora_inicio, { hour: "2-digit", minute: "2-digit", hour12: false })}</td>
+    <td>${c.odontologos ? "Dr(a). " + esc(c.odontologos.apellidos) : "—"}</td>
+    <td>${esc(c.estado)}</td></tr>`).join("");
+  $("citasVacio").textContent = (data || []).length ? "" : "Este paciente no tiene citas.";
+}
+
+// ---------- Inicio ----------
+if (!pid) $("tabTrat").style.opacity = ".5";
+cargarPaciente();
+</script>
+</body>
+</html>
