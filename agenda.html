@@ -114,6 +114,7 @@ select{width:100%;height:34px;border:1px solid #d1d5db;border-radius:6px;padding
 .bloque .txt{padding:3px 6px;font-weight:600;line-height:1.2;pointer-events:none}
 .h-top,.h-bot{position:absolute;left:0;right:0;height:7px;cursor:ns-resize}
 .h-top{top:0}
+.h-top,.h-bot{touch-action:none}
 .h-bot{bottom:0}
 </style>
 </head>
@@ -406,7 +407,7 @@ const ESTADO_R2 = {
   "No asiste": "no_asistio",
   "No confirmado": "programada",
   "Confirmado por teléfono": "confirmada",
-  "Notificado por WhatsApp": "confirmada",
+  "Notificado por WhatsApp": "notificado_wa",
   "En sala de espera": "en_espera",
   "Paciente Deshabilitado": "cancelada",
   "Agenda Online": "programada"
@@ -473,7 +474,7 @@ function render(){
       <div class="pac">
         <span class="avatar">${esc((pac?.nombres || "?")[0].toUpperCase())}</span>
         <div>
-          ${c.origen === "r2" ? `<span class="pname">${esc(nombre)}</span>` : `<a class="pname" href="presupuesto.html?paciente=${c.paciente_id}">${esc(nombre)}</a>`}
+          ${c.origen === "r2" ? `<span class="pname">${esc(nombre)}</span>` : `<a class="pname" href="pacientes.html?id=${c.paciente_id}&tab=trat">${esc(nombre)}</a>`}
           <div class="doc">${esc(doc)}</div>
           ${porPaciente[c.paciente_id] > 1 ? '<div class="multi">Múltiples citas hoy</div>' : ""}
         </div>
@@ -484,7 +485,7 @@ function render(){
         <div class="resp">${esc(quien)}</div>
       </div>
       <div><span class="sit ${s.c}">${s.t}</span></div>
-      <div>${c.origen === "r2" ? "" : `<a class="ic" href="presupuesto.html?paciente=${c.paciente_id}" title="Ver presupuesto">📍</a>`}</div>
+      <div>${c.origen === "r2" ? "" : `<a class="ic" href="pacientes.html?id=${c.paciente_id}&tab=trat" title="Ver presupuesto">📍</a>`}</div>
     </div>`;
   }).join("");
   $("vacio").style.display = filas.length ? "none" : "block";
@@ -537,23 +538,6 @@ function abrirWhatsApp(id){
   window.open(`https://wa.me/${numero}?text=${encodeURIComponent(texto)}`, "_blank");
 }
 
-// Abre WhatsApp Web con el mensaje de confirmación ya escrito
-const DIAS_L = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
-function abrirWhatsApp(id){
-  const c = citas.find(x => x.id === id);
-  if (!c) return;
-  const cel = String(c.pacientes?.celular ?? "").replace(/\D/g, "");
-  if (!cel) return alert("Este paciente no tiene celular registrado.");
-  const numero = cel.length === 9 ? "51" + cel : cel;   // Perú: 51 + número de 9 dígitos
-  const ymd = aYMD(new Date(c.fecha_hora_inicio));
-  const dow = new Date(ymd + "T12:00:00Z").getUTCDay();
-  const fechaTxt = `${DIAS_L[dow]} ${Number(ymd.slice(8))} de ${MESES[Number(ymd.slice(5,7)) - 1].toLowerCase()}`;
-  const doctor = c.odontologos ? `Dr(a). ${c.odontologos.nombres} ${c.odontologos.apellidos}` : "nuestro equipo";
-  const texto = `Hola ${c.pacientes?.nombres ?? ""}, te escribimos de Clínica Vapreh para confirmar tu cita del ` +
-    `${fechaTxt} a las ${hora(c.fecha_hora_inicio)} con ${doctor}. Esperamos tu respuesta.`;
-  window.open(`https://wa.me/${numero}?text=${encodeURIComponent(texto)}`, "_blank");
-}
-
 // Cambiar estado: actualiza citas y registra el cambio en citas_historial
 $("lista").addEventListener("change", async (e) => {
   const sel = e.target.closest("select[data-cita]");
@@ -570,11 +554,14 @@ $("lista").addEventListener("change", async (e) => {
   cargar();
 });
 
-// Recarga automática tras 40 s sin actividad
-["mousemove","keydown","click"].forEach(ev => document.addEventListener(ev, () => ultimaActividad = Date.now()));
-setInterval(() => {
-  if (Date.now() - ultimaActividad >= 40000) { ultimaActividad = Date.now(); cargar(); }
-}, 5000);
+// Actualización en tiempo real (Supabase Realtime) en vez de recargar cada 40 s
+let recargaPend = null;
+supabase.channel("citas-agenda").on("postgres_changes",
+  { event: "*", schema: "public", table: "citas" }, () => {
+    if (drag || document.querySelector(".modal.abierto")) return;   // no recargar con ventanas o arrastres abiertos
+    clearTimeout(recargaPend);
+    recargaPend = setTimeout(() => cargar(), 300);
+  }).subscribe();
 
 // ---------- Vista semanal ----------
 const SLOT = 22, H0 = 9 * 60, H1 = 20 * 60;   // bloques de 15 min de 09:00 a 19:45
@@ -691,7 +678,7 @@ function abrirPopup(c){
     <div class="doc">${hora(c.fecha_hora_inicio)} – ${c.fecha_hora_fin ? hora(c.fecha_hora_fin) : ""}${c.odontologos ? " · Dr(a). " + esc(c.odontologos.apellidos) : ""}</div>
     <label style="display:block;margin-top:12px;font-size:12px">Estado de la cita
       <select id="popEstado" style="width:100%;height:34px;margin-top:4px">${opc}</select></label>
-    <div class="acciones"><a class="btn" href="presupuesto.html?paciente=${c.paciente_id}">Ver presupuesto</a></div>`;
+    <div class="acciones"><a class="btn" href="pacientes.html?id=${c.paciente_id}&tab=trat">Ver presupuesto</a></div>`;
   $("popEstado").onchange = () => {
     $("popCita").classList.remove("abierto");
     cambiarEstado(c.id, c.estado, $("popEstado").value);
@@ -773,7 +760,7 @@ $("confSi").onclick = async () => {
   const { error } = await supabase.from("citas").update({
     fecha_hora_inicio: ini.toISOString(), fecha_hora_fin: fin.toISOString(), actualizado_por: uid
   }).eq("id", p.d.c.id);
-  if (error) alert("No se pudo cambiar el horario: " + error.message);
+  if (error) alert(error.code === "23P01" ? "Ese horario ya fue tomado por otra cita." : "No se pudo cambiar el horario: " + error.message);
   else await supabase.from("citas_historial").insert({ cita_id: p.d.c.id, usuario_id: uid, accion: "actualizacion",
     campo_modificado: "horario", valor_anterior: `${hm(p.d.a)}-${hm(p.d.b)}`, valor_nuevo: `${hm(p.d.na)}-${hm(p.d.nb)}` });
   cargar();
@@ -901,9 +888,11 @@ $("pacBuscar").addEventListener("input", () => {
   if (t.length < 2) { $("pacResultados").innerHTML = ""; return; }
   timerPac = setTimeout(async () => {
     const pal = t.replace(/[,()]/g, "").split(/\s+/)[0];
+    const palabras = t.toLowerCase().split(/\s+/).filter(Boolean);
     const { data } = await supabase.from("pacientes").select("id, nombres, apellidos, numero_documento")
       .or(`nombres.ilike.%${pal}%,apellidos.ilike.%${pal}%,numero_documento.ilike.%${pal}%`).limit(10);
-    $("pacResultados").innerHTML = (data || []).map(p =>
+    $("pacResultados").innerHTML = (data || []).filter(p => palabras.every(w =>
+      `${p.nombres} ${p.apellidos} ${p.numero_documento ?? ""}`.toLowerCase().includes(w))).map(p =>
       `<div class="pac-item" data-id="${p.id}" data-nombre="${esc(p.nombres + " " + p.apellidos)}">
         ${esc(p.nombres)} ${esc(p.apellidos)} <span class="doc">${esc(p.numero_documento ?? "")}</span></div>`
     ).join("") || '<div class="doc">Sin resultados</div>';
@@ -927,12 +916,14 @@ $("etapa2").addEventListener("submit", async (e) => {
       const v = { n: $("nNombres").value.trim(), a: $("nApellidos").value.trim(), d: $("nDoc").value.trim(),
                   f: $("nNac").value, s: $("nSexo").value, c: $("nCel").value.trim() };
       if (!v.n || !v.a || !v.d || !v.f || !v.s || !v.c || !$("nDir").value) throw new Error("Completa los campos obligatorios (*).");
+      if (!/^9\d{8}$/.test(v.c)) throw new Error("El celular debe tener 9 dígitos y empezar con 9.");
+      if ($("nTipo").value === "DNI" && !/^\d{8}$/.test(v.d)) throw new Error("El DNI debe tener 8 dígitos.");
       const { data: np, error: eNp } = await supabase.from("pacientes").insert({
         nombres: v.n, apellidos: v.a, tipo_documento: $("nTipo").value, numero_documento: v.d,
         fecha_nacimiento: v.f, sexo: v.s, celular: v.c,
-        email: $("nEmail").value.trim() || null, direccion: $("nDir").value
+        email: $("nEmail").value.trim() || null, distrito: $("nDir").value
       }).select("id").single();
-      if (eNp) throw eNp;
+      if (eNp) throw new Error(eNp.code === "23505" ? "Ya existe un paciente con ese documento." : eNp.message);
       pid = np.id;
     }
     if (!pid) throw new Error("Selecciona un paciente existente.");
@@ -942,6 +933,7 @@ $("etapa2").addEventListener("submit", async (e) => {
     if (ocup.some(([a, b]) => ini < b && a < fin)) throw new Error("Ese horario ya no está disponible. Elige otro.");
 
     const inicio = new Date(`${wiz.dia}T${wiz.hora}:00-05:00`);
+    if (inicio < new Date()) throw new Error("No se puede agendar en una fecha u hora pasada.");
     const { error: eCi } = await supabase.from("citas").insert({
       paciente_id: pid, odontologo_id: wiz.odo,
       fecha_hora_inicio: inicio.toISOString(),
@@ -950,7 +942,7 @@ $("etapa2").addEventListener("submit", async (e) => {
       observaciones: $("fObs").value.trim() || null,
       usuario_id: uid, creado_por: uid, actualizado_por: uid
     });
-    if (eCi) throw eCi;
+    if (eCi) throw new Error(eCi.code === "23P01" ? "Ese horario ya fue tomado por otra cita." : eCi.message);
 
     cerrarModal();
     fecha = wiz.dia;
