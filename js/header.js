@@ -74,7 +74,7 @@ cont.innerHTML = `
 <div class="hdr-bar">
   <div class="hdr-logo">${ICONO_DIENTE("#fff")}</div>
   <a href="${raiz}agenda.html" class="hdr-item ${actual === "agenda.html" ? "on" : ""}">Agenda</a>
-  <span class="hdr-item">Pacientes</span>
+  <a href="${raiz}pacientes.html" class="hdr-item ${actual === "pacientes.html" ? "on" : ""}">Pacientes</a>
   <span class="hdr-item">Cajas y recaudación ▾</span>
   <div class="dd ${enAdministracion ? "on" : ""}">
     <span class="hdr-item">Administración ▾</span>
@@ -146,7 +146,7 @@ async function buscarPaciente(texto) {
   if (!lista.length) return mostrarPanel(`<div style="padding:10px">Sin resultados para "${escHtml(texto)}"</div>`);
 
   mostrarPanel(lista.map((p) =>
-    `<a href="${raiz}presupuesto.html?paciente=${p.id}" style="display:block;padding:8px 12px;color:#333;text-decoration:none;border-bottom:1px solid #eee">` +
+    `<a href="${raiz}pacientes.html?id=${p.id}&tab=trat" style="display:block;padding:8px 12px;color:#333;text-decoration:none;border-bottom:1px solid #eee">` +
     `${escHtml(p.nombres)} ${escHtml(p.apellidos)} <span style="color:#888;font-size:12px">${escHtml(p.numero_documento)}</span></a>`
   ).join(""));
 }
@@ -188,6 +188,11 @@ document.getElementById("hdrSalir").onclick = async () => {
   await supabase.auth.signOut();
   location.href = raiz + "index.html";
 };
+
+// Si la sesión se cierra o expira, volver al login (en vez de fallar consulta por consulta)
+supabase.auth.onAuthStateChange((evento) => {
+  if (evento === "SIGNED_OUT") location.href = raiz + "index.html";
+});
 
 // Protege la página: si no hay sesión, vuelve al login y muestra el nombre del usuario
 (async () => {
