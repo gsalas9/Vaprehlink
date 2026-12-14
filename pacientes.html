@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Datos del paciente</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;color:#1f2937;background:#f5f7fa}
@@ -73,6 +74,74 @@ th{color:#6b7280;font-size:12px}
 .subtabs span.dis{opacity:.5}
 .lnk{color:#1b8ccf;text-decoration:none}
 .der{text-align:right}
+.trash{border:0;background:none;cursor:pointer;font-size:18px;padding:4px 8px;border-radius:6px}
+.trash:hover{background:#fee2e2}
+.dots{border:1px solid #d1d5db;background:#fff;border-radius:6px;cursor:pointer;width:32px;height:30px;font-size:16px}
+.menu-pago{display:none;position:absolute;right:10px;top:36px;background:#fff;border:1px solid #d1d5db;border-radius:8px;box-shadow:0 6px 16px rgba(0,0,0,.15);z-index:30;min-width:210px;padding:6px 0;text-align:left}
+.menu-pago.abierto{display:block}
+.menu-pago button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 14px;font-size:13px;cursor:pointer;font-family:inherit;color:#1f2937}
+.menu-pago button:hover{background:#eef4ff}
+.menu-pago button.peligro{color:#b91c1c}
+#framePres{width:100%;height:calc(100vh - 230px);border:1px solid #e5e7eb;border-radius:8px;background:#fff}
+#vPres *{box-sizing:border-box}
+#vPres .pb{display:flex;align-items:center;gap:14px;padding:14px 20px;background:#fff;border-bottom:1px solid #e5e7eb}
+#vPres .av{width:40px;height:40px;border-radius:50%;background:#dbeafe;color:#1b8ccf;display:flex;align-items:center;justify-content:center;font-weight:700}
+#vPres .pn{font-size:18px;font-weight:700}
+#vPres .pm{font-size:12px;color:#6b7280}
+#vPres .sp{flex:1}
+#vPres .btn{height:34px;padding:0 14px;border:1px solid #d1d5db;background:#fff;border-radius:6px;cursor:pointer;font-size:13px;color:#1f2937;text-decoration:none;display:inline-flex;align-items:center}
+#vPres .btn:hover{background:#f3f4f6}
+#vPres .btn.azul{background:#1b8ccf;color:#fff;border-color:#1b8ccf}
+#vPres .btn.sm{height:28px;padding:0 10px;font-size:12px}
+#vPres .layout{display:grid;grid-template-columns:300px 1fr 64px;gap:14px;padding:14px;align-items:start}
+#vPres .card{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:14px;margin-bottom:14px}
+#vPres .card h4{margin:0 0 10px;font-size:14px}
+#vPres .tbox{background:linear-gradient(180deg,#e0f0ff,#fff);border:1px solid #cfe5fb;border-radius:10px;padding:14px;margin-bottom:14px}
+#vPres .tit{font-weight:700;font-size:15px;margin-bottom:12px}
+#vPres .lbl{color:#6b7280;font-size:12px;margin-top:8px}
+#vPres .big{font-size:26px;font-weight:700;color:#1b8ccf}
+#vPres .fila{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dashed #d1d5db;font-size:13px}
+#vPres .fila:last-child{border:0}
+#vPres .dato{display:flex;justify-content:space-between;align-items:center;padding:6px 0;font-size:13px}
+#vPres .dato small{display:block;color:#6b7280;font-size:11px}
+#vPres select,#vPres input,#vPres textarea{border:1px solid #d1d5db;border-radius:6px;padding:6px 8px;font-size:13px;font-family:inherit;width:100%}
+#vPres .cita{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #f1f5f9;font-size:12px}
+#vPres .cita b{font-size:16px;display:block;line-height:1}
+#vPres .cita span{color:#6b7280}
+#vPres .tabs{display:flex;align-items:center;gap:8px;padding-bottom:10px;border-bottom:1px solid #e5e7eb;margin-bottom:10px;flex-wrap:wrap}
+#vPres .tabs .t{padding:6px 12px;border-radius:6px;background:#eef2f7;cursor:pointer;font-size:13px;border:0}
+#vPres .tabs .t.on{background:#1b8ccf;color:#fff}
+#vPres .odo{display:grid;grid-template-columns:repeat(16,1fr);gap:4px 2px;justify-items:center;user-select:none;padding:8px 0}
+#vPres .tooth{display:flex;flex-direction:column;align-items:center}
+#vPres .num{font-size:11px;font-weight:600;color:#555;cursor:pointer;padding:1px 4px;border-radius:3px}
+#vPres .num:hover{background:#e6f0ff}
+#vPres .num.sel{background:#1b8ccf;color:#fff}
+#vPres .tooth svg{width:40px;height:52px;cursor:pointer;overflow:visible}
+#vPres .tooth polygon{fill:transparent;transition:fill .15s}
+#vPres .tooth .outline{fill:#fff;pointer-events:none}
+#vPres .tooth .rim{fill:none;stroke:#444;stroke-width:1.2;pointer-events:none}
+#vPres .tooth .root{fill:#fff;stroke:#444;stroke-width:1.2;pointer-events:none}
+#vPres .tooth polygon:hover{fill:#dbeafe}
+#vPres .tooth polygon.sel{fill:#7cc4ff!important}
+#vPres .sep{grid-column:1/-1;height:12px}
+#vPres .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#6b7280;margin:6px 0}
+#vPres .legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:4px;vertical-align:middle}
+#vPres .selbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:13px}
+#vPres .selbar select{width:auto;min-width:200px}
+#vPres .secc{display:flex;justify-content:space-between;align-items:center;background:#f9fafb;padding:10px 12px;border:1px solid #e5e7eb;border-radius:8px 8px 0 0;font-size:13px}
+#vPres table{width:100%;border-collapse:collapse}
+#vPres th,#vPres td{padding:9px 10px;border-bottom:1px solid #eef0f3;text-align:left;font-size:13px}
+#vPres th{color:#6b7280;font-weight:600;font-size:12px}
+#vPres .r{text-align:right}
+#vPres .pz{display:inline-block;background:#e0ecf8;border-radius:5px;padding:2px 7px;font-weight:600;font-size:12px}
+#vPres .form{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+#vPres .form input,#vPres .form select{width:auto}
+#vPres #msg{color:#c00;font-size:13px;min-height:18px;margin-top:8px}
+#vPres .ok{color:#16a34a!important}
+#vPres .right{position:sticky;top:10px;background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:4px}
+#vPres .ri{width:48px;height:48px;border:0;background:none;border-radius:8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:18px;position:relative}
+#vPres .ri:hover{background:#eef4ff}
+#vPres .ri em{position:absolute;top:4px;right:6px;background:#1b8ccf;color:#fff;font-style:normal;font-size:10px;border-radius:8px;padding:0 5px;min-width:16px;text-align:center}
 </style>
 </head>
 <body>
@@ -184,10 +253,114 @@ th{color:#6b7280;font-size:12px}
       </div>
       <div class="sub" id="resumenPagos"></div>
       <table>
-        <thead><tr><th>Pago</th><th>Recepción</th><th>Medio de pago</th><th>Tratamiento</th><th style="text-align:right">Monto</th></tr></thead>
+        <thead><tr><th>Pago</th><th>Recepción</th><th>Medio de pago</th><th>Tratamiento</th><th style="text-align:right">Monto</th><th></th></tr></thead>
         <tbody id="pagosT"></tbody>
       </table>
       <div class="vacio" id="pagosVacio"></div>
+    </section>
+  
+    <!-- Hoja de presupuesto del tratamiento seleccionado -->
+    <section id="vPres" hidden>
+      <div class="ttl"><button class="btn" id="volverTrat">‹ Volver a tratamientos</button></div>
+
+
+
+
+<div class="ttl"><span></span><button class="btn azul" id="p_btnPago">$ Recibir pago</button></div>
+<div class="layout">
+  <!-- Izquierda: resumen del tratamiento -->
+  <aside>
+    <div class="tbox">
+      <div class="tit">Tratamiento <span id="p_numero"></span></div>
+      <button class="btn sm" id="p_nuevo" style="width:100%;margin-bottom:6px">+ Nuevo presupuesto</button>
+      <div class="lbl">Presupuesto total</div>
+      <div class="big" id="p_total">S/.0.00</div>
+      <div class="fila"><span>Descuento comercial</span><span id="p_descuento">S/.0.00</span></div>
+      <div class="fila"><span>Realizado</span><span id="p_realizado">S/.0.00</span></div>
+      <div class="fila"><span>Abonado</span><span id="p_abonado">S/.0.00</span></div>
+      <div class="fila"><b>Saldo por abonar</b><b id="p_saldo">S/.0.00</b></div>
+    </div>
+
+    <div class="card">
+      <h4>Datos del tratamiento</h4>
+      <div class="dato"><div><small>Profesional a cargo</small><span id="p_profesional">—</span></div></div>
+      <div class="dato"><div><small>Sucursal</small>Sede - J.L. Bustamante</div></div>
+      <div class="dato"><div style="width:100%"><small>Estado</small>
+        <select id="p_estado">
+          <option>pendiente</option><option>aceptado</option><option>rechazado</option><option>vencido</option>
+        </select></div></div>
+      <div class="dato"><div><small>Vence</small><span id="p_vence">—</span></div></div>
+      <button class="btn sm azul" id="p_guardarEstado" style="width:100%;margin-top:8px">Guardar datos</button>
+    </div>
+
+    <div class="card">
+      <h4>Citas del paciente</h4>
+      <div id="p_citas"></div>
+    </div>
+  </aside>
+
+  <!-- Centro: odontograma, prestaciones, pagos y comentarios -->
+  <main>
+    <section class="card">
+      <div class="tabs">
+        <button class="t">Mixta</button>
+        <button class="t on">Permanente</button>
+        <button class="t">Temporal</button>
+        <span style="color:#6b7280;font-size:12px">Odontograma Internacional FDI</span>
+      </div>
+      <div class="odo" id="p_odo"></div>
+      <div class="legend" id="p_leyenda"></div>
+      <div class="selbar">
+        <span class="muted" id="p_selTxt" style="color:#6b7280">Seleccione una cara o el número de una pieza.</span>
+      </div>
+      <div class="selbar">
+        <select id="p_prest"></select>
+        <button class="btn azul sm" id="p_btnPrest">+ Agregar prestación</button>
+        <select id="p_diagSel"></select>
+        <button class="btn sm" id="p_btnDiag">Marcar diagnóstico</button>
+        <button class="btn sm" id="p_limpiar">Limpiar selección</button>
+        <button class="btn sm" id="p_guardarOdo">Guardar odontograma</button>
+      </div>
+    </section>
+
+    <section class="card" style="padding:0">
+      <div class="secc">
+        <span><b>Prestaciones</b> · <span id="p_nPrest">0</span> prestaciones</span>
+        <b id="p_sumaPrest">S/.0.00</b>
+      </div>
+      <table>
+        <thead><tr><th>Pieza</th><th>Prestación</th><th class="r">Dscto</th><th class="r">Precio</th><th></th></tr></thead>
+        <tbody id="p_det"></tbody>
+      </table>
+    </section>
+
+    <section class="card" id="p_pagos">
+      <h4>Pagos</h4>
+      <form class="form" id="p_fPago">
+        <input id="p_monto" type="number" step="0.01" min="0.01" placeholder="Monto" style="width:120px" required>
+        <select id="p_metodo"><option>Efectivo</option><option>Tarjeta</option><option>Transferencia</option><option>Yape</option><option>Plin</option></select>
+        <input id="p_ref" placeholder="Referencia" style="width:160px">
+        <button class="btn azul sm">Registrar pago</button>
+      </form>
+      <table>
+        <thead><tr><th>Fecha</th><th>Método</th><th>Referencia</th><th class="r">Monto</th><th></th></tr></thead>
+        <tbody id="p_pagos_t"></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h4>Comentarios para el paciente <span style="font-weight:400;color:#6b7280;font-size:12px">(se incluyen en la impresión)</span></h4>
+      <textarea id="p_obs" rows="3" placeholder="Sin comentarios"></textarea>
+      <button class="btn sm" id="p_guardarObs" style="margin-top:8px">Guardar comentario</button>
+    </section>
+    <div id="p_msg"></div>
+  </main>
+
+  <!-- Derecha: solo iconos y cantidades -->
+  <aside class="right" id="p_barra"></aside>
+</div>
+
+
     </section>
   </main>
 </div>
@@ -320,6 +493,7 @@ async function cargarCitas(){
 
 // ---------- Vistas: Datos, Tratamientos, Pagos realizados ----------
 function verVista(v){
+  $("vPres").hidden = true;
   $("side").style.display = v === "datos" ? "" : "none";
   $("vDatos").hidden = v !== "datos";
   $("vCitas").hidden = true;
@@ -380,7 +554,7 @@ function renderTrat(){
       <div class="tcol3"><div class="gris">Abonado</div><b>${soles(pag)}</b></div>
       <div class="tcol3"><div class="gris">Saldo por abonar</div>
         <b class="${saldo > 0 ? "rojo" : ""}">${soles(saldo)}</b>${saldo > 0 ? '<br><span class="etq">Deudas</span>' : ""}</div>
-      <div class="flecha">›</div></div>`;
+      <div class="flecha">›</div><button class="trash" data-borrar="${t.id}" title="Eliminar tratamiento">🗑</button></div>`;
   };
   $("listaTrat").innerHTML =
     (enEjec.length ? `<div class="grupo">En ejecución <span>${enEjec.length}</span></div>${enEjec.map(tarjeta).join("")}` : "") +
@@ -391,13 +565,16 @@ $("filtroTrat").onchange = renderTrat;
 $("buscarTrat").oninput = renderTrat;
 // Al hacer clic en un tratamiento se abre su presupuesto
 $("listaTrat").addEventListener("click", (e) => {
-  if (e.target.closest(".trat")) location.href = `presupuesto.html?paciente=${pid}`;
+  const b = e.target.closest("[data-borrar]");
+  if (b) return borrarTratamiento(b.dataset.borrar);
+  const c = e.target.closest(".trat");
+  if (c) verPresupuesto(c.dataset.id);
 });
 
 async function cargarPagos(){
   const [{ data, error }, { data: pres }] = await Promise.all([
     supabase.from("pagos")
-      .select("id, monto, metodo_pago, referencia, fecha_pago, estado, presupuestos(numero), usuarios!usuario_id(nombres, apellidos)")
+      .select("id, monto, metodo_pago, referencia, fecha_pago, estado, presupuesto_id, presupuestos(numero), usuarios!usuario_id(nombres, apellidos)")
       .eq("paciente_id", pid).order("fecha_pago", { ascending: false }),
     supabase.from("presupuestos").select("total").eq("paciente_id", pid)
   ]);
@@ -410,19 +587,432 @@ async function cargarPagos(){
   $("resumenPagos").textContent = `${confirmados.length} pagos · Total recibido ${soles(recibido)} · ` +
     `Anulados: ${pagos.length - confirmados.length}`;
 
+  pagosLista = pagos;
   $("pagosT").innerHTML = pagos.map(p => `<tr style="${p.estado === "anulado" ? "color:#9ca3af" : ""}">
     <td><b>#${esc(p.id.slice(0, 8))}</b>${p.referencia ? `<div class="gris">Ref. ${esc(p.referencia)}</div>` : ""}</td>
     <td>${fechaCorta(p.fecha_pago)}</td>
     <td>${esc(p.metodo_pago)}<div class="gris">Recibido por ${p.usuarios ? esc(p.usuarios.nombres + " " + p.usuarios.apellidos) : "—"}, en Sede - J.L. Bustamante</div></td>
-    <td><a class="lnk" href="presupuesto.html?paciente=${pid}">#${esc(p.presupuestos?.numero ?? "—")}</a></td>
-    <td class="der"><b>${soles(p.monto)}</b>${p.estado === "anulado" ? '<div class="rojo">Anulado</div>' : ""}</td></tr>`).join("");
+    <td><a class="lnk" href="#" data-pres="${p.presupuesto_id}">#${esc(p.presupuestos?.numero ?? "—")}</a></td>
+    <td class="der"><b>${soles(p.monto)}</b>${p.estado === "anulado" ? '<div class="rojo">Anulado</div>' : ""}</td>
+    <td style="position:relative"><button class="dots" data-pago="${p.id}">⋮</button>
+      <div class="menu-pago" data-menu="${p.id}">
+        <button data-op="comprobante">Imprimir comprobante</button>
+        <button data-op="enviar">Enviar pago</button>
+        <button data-op="modificar">Modificar pago</button>
+        <button data-op="devolucion">Devolución</button>
+        <button data-op="eliminar" class="peligro">Eliminar pago</button>
+      </div></td></tr>`).join("");
   $("pagosVacio").textContent = pagos.length ? "" : "Este paciente no tiene pagos registrados.";
+}
+
+function verPresupuesto(id){
+  verVista("trat");
+  $("vTrat").hidden = true;
+  $("vPres").hidden = false;
+  window.__pres(id);
+}
+$("volverTrat").onclick = () => verVista("trat");
+
+async function borrarTratamiento(id){
+  const t = trat.find(x => x.id === id);
+  const conPagos = pagosTrat.filter(p => p.presupuesto_id === id).length;
+  const aviso = conPagos ? ` Tiene ${conPagos} pago(s): se conservarán sin tratamiento asociado.` : "";
+  if (!confirm(`¿Eliminar el tratamiento #${t?.numero ?? ""}? Se borrarán sus prestaciones. Esta acción no se puede deshacer.${aviso}`)) return;
+  const { error } = await supabase.from("presupuestos").delete().eq("id", id);
+  if (error) return mostrar("Error: " + error.message);
+  mostrar("Tratamiento eliminado.", true);
+  cargarTrat();
+}
+
+// ---------- Pagos: menú de opciones y comprobante PDF ----------
+let pagosLista = [];
+const menuDe = (id) => document.querySelector(`[data-menu="${id}"]`);
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".dots")) document.querySelectorAll(".menu-pago.abierto").forEach(m => m.classList.remove("abierto"));
+});
+$("pagosT").addEventListener("click", async (e) => {
+  const lnk = e.target.closest("[data-pres]");
+  if (lnk) { e.preventDefault(); return verPresupuesto(lnk.dataset.pres); }
+  const dots = e.target.closest(".dots");
+  if (dots) {
+    const m = menuDe(dots.dataset.pago);
+    document.querySelectorAll(".menu-pago.abierto").forEach(x => x !== m && x.classList.remove("abierto"));
+    m.classList.toggle("abierto");
+    return;
+  }
+  const op = e.target.closest("[data-op]");
+  if (!op) return;
+  const id = op.closest("[data-menu]").dataset.menu;
+  const pago = pagosLista.find(p => p.id === id);
+  op.closest(".menu-pago").classList.remove("abierto");
+  if (op.dataset.op === "comprobante") return generarComprobante(pago);
+  if (op.dataset.op === "eliminar") {
+    if (!confirm("¿Eliminar este pago? Esta acción no se puede deshacer.")) return;
+    const { error } = await supabase.from("pagos").delete().eq("id", id);
+    if (error) return mostrar("Error: " + error.message);
+    mostrar("Pago eliminado.", true);
+    cargarPagos();
+  }
+  // Enviar pago, modificar pago y devolución: pendientes de implementar
+});
+
+function generarComprobante(p){
+  if (!p) return;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  const recibio = p.usuarios ? `${p.usuarios.nombres} ${p.usuarios.apellidos}` : "—";
+  doc.setFontSize(16); doc.setFont(undefined, "bold"); doc.text("Clínica Vapreh", 20, 22);
+  doc.setFontSize(12); doc.text("Comprobante de pago", 20, 32);
+  doc.setFont(undefined, "normal");
+  const filas = [
+    ["Nº de pago", "#" + p.id.slice(0, 8)],
+    ["Fecha", fechaCorta(p.fecha_pago)],
+    ["Paciente", $("nm").textContent],
+    ["Medio de pago", p.metodo_pago ?? "—"],
+    ["Referencia", p.referencia ?? "—"],
+    ["Tratamiento", "#" + (p.presupuestos?.numero ?? "—")],
+    ["Recibido por", recibio],
+    ["Sede", "Sede - J.L. Bustamante"],
+    ["Monto", soles(p.monto)]
+  ];
+  let y = 50;
+  filas.forEach(([k, v]) => {
+    doc.setFont(undefined, "bold"); doc.text(k + ":", 20, y);
+    doc.setFont(undefined, "normal"); doc.text(String(v), 70, y);
+    y += 10;
+  });
+  doc.save(`comprobante_${p.id.slice(0, 8)}.pdf`);
+}
+
+{
+
+
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
+  (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const soles = (n) => "S/." + Number(n || 0).toFixed(2);
+const mostrar = (t, ok = false) => { $("p_msg").className = ok ? "ok" : ""; $("p_msg").textContent = t; };
+const mostrarError = (e) => mostrar("Error: " + (e.message ?? e));
+
+const pacienteId = pid;
+let PRES_ID = null;
+const CARAS = ["S","I","M","D","O"];
+const UP = [18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28];
+const LO = [48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38];
+const DIAG = [
+  {c:"caries", n:"Caries", col:"#d62828"},
+  {c:"restauracion_defectuosa", n:"Restauración defectuosa", col:"#f77f00"},
+  {c:"fractura", n:"Fractura", col:"#7b2cbf"},
+  {c:"sellante", n:"Sellante", col:"#2a9d8f"},
+  {c:"ausente", n:"Ausente", col:"#6b7280"}
+];
+
+let uid = null, pres = null, detalles = [], pagos = [], prests = [], citas = [], nDocs = 0;
+const sel = new Set();
+let diag = {};
+
+// ---------- Odontograma (dibujo anatómico) ----------
+function dienteSVG(n, upper){
+  const t=n%10, cx=30, ty=40, by=70, d=6;
+  const tipo = t<=2?"inc":t===3?"can":t<=5?"pre":"mol";
+  const w={inc:22,can:24,pre:28,mol:36}[tipo];
+  const x0=cx-w/2, x1=cx+w/2;
+  let crown;
+  if(tipo==="can") crown=`M${x0},${ty} H${x1} V${by-14} L${cx},${by+2} L${x0},${by-14} Z`;
+  else if(tipo==="mol") crown=`M${x0+3},${ty} H${x1-3} Q${x1},${ty} ${x1},${ty+3} V${by-3} Q${x1},${by} ${x1-3},${by} H${x0+3} Q${x0},${by} ${x0},${by-3} V${ty+3} Q${x0},${ty} ${x0+3},${ty} Z`;
+  else crown=`M${x0},${ty} H${x1} V${by-4} Q${x1},${by} ${x1-4},${by} H${x0+4} Q${x0},${by} ${x0},${by-4} Z`;
+  let roots;
+  if(tipo==="mol") roots=`<path class="root" d="M${x0+1},${ty+1} L${x0+3},8 Q${x0+8},2 ${x0+12},7 L${cx-1},${ty+1} Z"/><path class="root" d="M${cx+1},${ty+1} L${x1-12},7 Q${x1-8},2 ${x1-3},8 L${x1-1},${ty+1} Z"/>`;
+  else { const rw=tipo==="inc"?12:14; roots=`<path class="root" d="M${cx-rw/2},${ty+1} L${cx-1.5},4 Q${cx},2 ${cx+1.5},4 L${cx+rw/2},${ty+1} Z"/>`; }
+  const caras=[
+    ["S",`${x0},${ty} ${x1},${ty} ${x1-d},${ty+d} ${x0+d},${ty+d}`],
+    ["I",`${x0},${by} ${x1},${by} ${x1-d},${by-d} ${x0+d},${by-d}`],
+    ["M",`${x0},${ty} ${x0+d},${ty+d} ${x0+d},${by-d} ${x0},${by}`],
+    ["D",`${x1},${ty} ${x1-d},${ty+d} ${x1-d},${by-d} ${x1},${by}`],
+    ["O",`${x0+d},${ty+d} ${x1-d},${ty+d} ${x1-d},${by-d} ${x0+d},${by-d}`]
+  ];
+  return `<svg viewBox="0 0 60 80"><defs><clipPath id="c${n}"><path d="${crown}"/></clipPath></defs>
+    <g transform="${upper?"":"translate(0,80) scale(1,-1)"}">
+      ${roots}<path class="outline" d="${crown}"/>
+      <g clip-path="url(#c${n})">${caras.map(([f,p])=>`<polygon data-k="${n}-${f}" points="${p}"/>`).join("")}</g>
+      <path class="rim" d="${crown}"/>
+    </g></svg>`;
+}
+function construirOdo(){
+  let h = "";
+  [UP, LO].forEach((arr, idx) => {
+    if (idx === 1) h += '<div class="sep"></div>';
+    arr.forEach(n => h += `<div class="tooth"><div class="num" data-n="${n}">${n}</div>${dienteSVG(n, idx===0)}</div>`);
+  });
+  $("p_odo").innerHTML = h;
+  $("p_leyenda").innerHTML = DIAG.map(d => `<span><i style="background:${d.col}"></i>${d.n}</span>`).join("");
+  $("p_diagSel").innerHTML = DIAG.map((d,i) => `<option value="${i}">${d.n}</option>`).join("");
+}
+function pintar(){
+  document.querySelectorAll("polygon").forEach(p => {
+    const k = p.dataset.k;
+    p.classList.toggle("sel", sel.has(k));
+    const cod = diag[k];
+    p.style.fill = cod ? DIAG.find(d => d.c === cod).col : "";
+  });
+  document.querySelectorAll(".num").forEach(el => el.classList.toggle("sel", CARAS.every(f => sel.has(el.dataset.n + "-" + f))));
+  const g = {};
+  sel.forEach(k => { const [n,f] = k.split("-"); (g[n] ??= []).push(f); });
+  $("p_selTxt").textContent = Object.keys(g).length
+    ? Object.keys(g).sort((a,b)=>a-b).map(n => `Pieza ${n} (${g[n].sort().join(", ")})`).join(" · ")
+    : "Seleccione una cara o el número de una pieza.";
+}
+$("p_odo").addEventListener("click", (e) => {
+  const p = e.target.closest("polygon"), num = e.target.closest(".num");
+  if (p) { const k = p.dataset.k; sel.has(k) ? sel.delete(k) : sel.add(k); }
+  else if (num) {
+    const cl = CARAS.map(f => num.dataset.n + "-" + f);
+    const todas = cl.every(k => sel.has(k));
+    cl.forEach(k => todas ? sel.delete(k) : sel.add(k));
+  } else return;
+  pintar();
+});
+$("p_limpiar").onclick = () => { sel.clear(); pintar(); };
+
+// Agregar prestación a las piezas seleccionadas (una línea por pieza)
+$("p_btnPrest").onclick = async () => {
+  if (!sel.size) return mostrar("Seleccione al menos una pieza o cara.");
+  if (!pres) return mostrar("Primero cree un presupuesto con \"+ Nuevo presupuesto\".");
+  const p = prests[Number($("p_prest").value)];
+  const g = {};
+  sel.forEach(k => { const [n,f] = k.split("-"); (g[n] ??= []).push(f); });
+  const filas = Object.keys(g).sort((a,b)=>a-b).map(n => ({
+    presupuesto_id: pres.id, prestacion_id: p.id, descripcion: p.nombre,
+    pieza: `${n} (${g[n].sort().join(", ")})`, precio_unitario: p.precio_base,
+    descuento: 0, subtotal: p.precio_base
+  }));
+  const { error } = await supabase.from("presupuesto_detalles").insert(filas);
+  if (error) return mostrarError(error);
+  sel.clear(); pintar(); recalcular();
+};
+
+// Marcar diagnóstico en las caras seleccionadas (se guarda con "Guardar odontograma")
+$("p_btnDiag").onclick = () => {
+  if (!sel.size) return mostrar("Seleccione al menos una pieza o cara.");
+  const d = DIAG[Number($("p_diagSel").value)];
+  sel.forEach(k => diag[k] = d.c);
+  sel.clear(); pintar();
+  mostrar(`Diagnóstico "${d.n}" marcado. Presione "Guardar odontograma".`, true);
+};
+$("p_guardarOdo").onclick = async () => {
+  const odontograma = {};
+  Object.entries(diag).forEach(([k, cod]) => { const [n,f] = k.split("-"); (odontograma[n] ??= {})[f] = cod; });
+  const { error } = await supabase.from("diagnostico_odontograma")
+    .upsert({ paciente_id: pacienteId, odontograma, usuario_id: uid }, { onConflict: "paciente_id" });
+  if (error) return mostrarError(error);
+  mostrar("Odontograma guardado.", true);
+};
+async function cargarOdontograma(){
+  const { data, error } = await supabase.from("diagnostico_odontograma")
+    .select("odontograma").eq("paciente_id", pacienteId).maybeSingle();
+  if (error) return mostrarError(error);
+  diag = {};
+  Object.entries(data?.odontograma ?? {}).forEach(([n, caras]) =>
+    Object.entries(caras).forEach(([f, cod]) => diag[n + "-" + f] = cod));
+  pintar();
+}
+
+// ---------- Inicio ----------
+async function iniciar(){
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) { location.href = "index.html"; return; }
+  uid = session.user.id;
+  construirOdo();
+  if (!pacienteId) return mostrar("Falta el paciente. Abra esta página desde la agenda.");
+
+  const { data: prs } = await supabase.from("prestaciones").select("id, nombre, precio_base").eq("activo", true).order("nombre");
+  prests = prs || [];
+  $("p_prest").innerHTML = prests.map((p,i) => `<option value="${i}">${esc(p.nombre)} — ${soles(p.precio_base)}</option>`).join("");
+
+  await cargarOdontograma();
+  await cargarCitas();
+  await cargarUltimo();
+}
+
+async function cargarCitas(){
+  const { data } = await supabase.from("citas")
+    .select("id, fecha_hora_inicio, fecha_hora_fin, estado, odontologos(apellidos)")
+    .eq("paciente_id", pacienteId).order("fecha_hora_inicio", { ascending: false }).limit(5);
+  citas = data || [];
+  $("p_citas").innerHTML = citas.length ? citas.map(c => {
+    const d = new Date(c.fecha_hora_inicio);
+    const dia = d.toLocaleDateString("es-PE", { timeZone: "America/Lima", day: "2-digit" });
+    const mes = d.toLocaleDateString("es-PE", { timeZone: "America/Lima", month: "short" }).replace(".", "");
+    const hr = d.toLocaleTimeString("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit", hour12: false });
+    return `<div class="cita"><div style="text-align:center;min-width:40px"><b>${dia}</b>${mes}</div>
+      <div><b style="font-size:12px;display:inline">${hr}</b> <span>${c.odontologos ? "Dr(a). " + esc(c.odontologos.apellidos) : ""}</span>
+      <div><span>${esc(c.estado)}</span></div></div></div>`;
+  }).join("") : '<span style="color:#6b7280;font-size:13px">Sin citas</span>';
+  renderBarra();
+}
+
+// Barra derecha: iconos con cantidades (sin texto)
+function renderBarra(){
+  const atendidas = citas.filter(c => c.estado === "atendida").length;
+  const iconos = [
+    ["✎", "Evoluciones", atendidas],
+    ["℞", "Recetas", 0],
+    ["⚗", "Órdenes médicas", 0],
+    ["📄", "Documentos clínicos", nDocs],
+    ["🖼", "Rx y documentos", 0],
+    ["📊", "Periodontograma", 0],
+    ["⚠", "Antecedentes médicos", 0]
+  ];
+  $("p_barra").innerHTML = iconos.map(([ic, t, n]) =>
+    `<button class="ri" title="${t}">${ic}${n ? `<em>${n}</em>` : ""}</button>`).join("");
+}
+
+// ---------- Presupuesto más reciente ----------
+async function cargarUltimo(){
+  const [{ data, error }, { count }] = await Promise.all([
+    supabase.from("presupuestos").select("*").eq(PRES_ID ? "id" : "paciente_id", PRES_ID || pacienteId)
+      .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("presupuestos").select("id", { count: "exact", head: true }).eq("paciente_id", pacienteId)
+  ]);
+  nDocs = count || 0;
+  if (error) return mostrarError(error);
+  renderBarra();
+  if (!data) {
+    pres = null; detalles = []; pagos = []; render();
+    return mostrar("Este paciente no tiene presupuestos. Use \"+ Nuevo presupuesto\".");
+  }
+  pres = data;
+  await cargarDetalle();
+}
+
+async function cargarDetalle(){
+  const [{ data: det }, { data: pg }, { data: us }] = await Promise.all([
+    supabase.from("presupuesto_detalles").select("*").eq("presupuesto_id", pres.id),
+    supabase.from("pagos").select("*").eq("presupuesto_id", pres.id).order("fecha_pago"),
+    pres.usuario_id ? supabase.from("usuarios").select("nombres, apellidos").eq("id", pres.usuario_id).maybeSingle()
+                    : Promise.resolve({ data: null })
+  ]);
+  detalles = det || [];
+  pagos = pg || [];
+  $("p_profesional").textContent = us ? `Dr(a). ${us.nombres} ${us.apellidos}` : "—";
+  render();
+}
+
+function render(){
+  if (!pres) {
+    $("p_numero").textContent = ""; $("p_total").textContent = soles(0);
+    $("p_det").innerHTML = ""; $("p_pagos_t").innerHTML = ""; $("p_nPrest").textContent = "0"; $("p_sumaPrest").textContent = soles(0);
+    return;
+  }
+  const pagado = pagos.filter(p => p.estado === "confirmado").reduce((s,p) => s + Number(p.monto), 0);
+  const total = Number(pres.total);
+  const realizado = detalles.reduce((s,d) => s + Number(d.subtotal), 0);
+  $("p_numero").textContent = "#" + pres.numero;
+  $("p_total").textContent = soles(total);
+  $("p_descuento").textContent = soles(pres.descuento);
+  $("p_realizado").textContent = soles(realizado);
+  $("p_abonado").textContent = soles(pagado);
+  $("p_saldo").textContent = soles(total - pagado);
+  $("p_estado").value = pres.estado ?? "pendiente";
+  $("p_vence").textContent = pres.fecha_vencimiento ?? "—";
+  $("p_obs").value = pres.observaciones ?? "";
+  $("p_nPrest").textContent = detalles.length;
+  $("p_sumaPrest").textContent = soles(realizado);
+
+  $("p_det").innerHTML = detalles.map(d => `<tr>
+      <td><span class="pz">${esc(d.pieza) || "—"}</span></td><td>${esc(d.descripcion)}</td>
+      <td class="r">${soles(d.descuento)}</td><td class="r">${soles(d.subtotal)}</td>
+      <td><button class="btn sm" data-del="${d.id}">✕</button></td></tr>`).join("")
+    || '<tr><td colspan="5" style="color:#6b7280">Sin prestaciones</td></tr>';
+
+  $("p_pagos_t").innerHTML = pagos.map(p => `<tr style="${p.estado === "anulado" ? "color:#9ca3af" : ""}">
+      <td>${new Date(p.fecha_pago).toLocaleDateString("es-PE")}</td><td>${esc(p.metodo_pago)}</td>
+      <td>${esc(p.referencia)}</td><td class="r">${soles(p.monto)}</td>
+      <td>${p.estado === "confirmado" ? `<button class="btn sm" data-anular="${p.id}">Anular</button>` : esc(p.estado)}</td></tr>`).join("")
+    || '<tr><td colspan="5" style="color:#6b7280">Sin pagos</td></tr>';
+}
+
+async function recalcular(){
+  const { data: det } = await supabase.from("presupuesto_detalles").select("*").eq("presupuesto_id", pres.id);
+  detalles = det || [];
+  const subtotal = detalles.reduce((s,d) => s + Number(d.subtotal), 0);
+  const total = subtotal - Number(pres.descuento || 0);
+  const { error } = await supabase.from("presupuestos").update({ subtotal, total }).eq("id", pres.id);
+  if (error) return mostrarError(error);
+  pres.subtotal = subtotal; pres.total = total;
+  render();
+}
+
+$("p_det").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-del]"); if (!b) return;
+  const { error } = await supabase.from("presupuesto_detalles").delete().eq("id", b.dataset.del);
+  if (error) return mostrarError(error);
+  recalcular();
+});
+
+// ---------- Pagos ----------
+$("p_btnPago").onclick = () => $("p_pagos").scrollIntoView({ behavior: "smooth" });
+$("p_fPago").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!pres) return mostrar("Primero cree un presupuesto.");
+  const { error } = await supabase.from("pagos").insert({
+    paciente_id: pacienteId, presupuesto_id: pres.id, monto: Number($("p_monto").value),
+    metodo_pago: $("p_metodo").value, referencia: $("p_ref").value || null, estado: "confirmado", usuario_id: uid
+  });
+  if (error) return mostrarError(error);
+  e.target.reset();
+  mostrar("Pago registrado.", true);
+  cargarDetalle();
+});
+$("p_pagos_t").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-anular]");
+  if (!b || !confirm("¿Anular este pago?")) return;
+  const { error } = await supabase.from("pagos").update({ estado: "anulado" }).eq("id", b.dataset.anular);
+  if (error) return mostrarError(error);
+  cargarDetalle();
+});
+
+// ---------- Estado, comentario y nuevo presupuesto ----------
+$("p_guardarEstado").onclick = async () => {
+  if (!pres) return;
+  const cambios = { estado: $("p_estado").value };
+  const { error } = await supabase.from("presupuestos").update(cambios).eq("id", pres.id);
+  if (error) return mostrarError(error);
+  Object.assign(pres, cambios);
+  mostrar("Datos guardados.", true);
+};
+$("p_guardarObs").onclick = async () => {
+  if (!pres) return;
+  const cambios = { observaciones: $("p_obs").value.trim() || null };
+  const { error } = await supabase.from("presupuestos").update(cambios).eq("id", pres.id);
+  if (error) return mostrarError(error);
+  Object.assign(pres, cambios);
+  mostrar("Comentario guardado.", true);
+};
+$("p_nuevo").onclick = async () => {
+  const vence = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+  const { data, error } = await supabase.from("presupuestos").insert({
+    numero: "PRE-" + Date.now(), paciente_id: pacienteId, usuario_id: uid,
+    fecha_vencimiento: vence, estado: "pendiente", subtotal: 0, descuento: 0, total: 0
+  }).select().single();
+  if (error) return mostrarError(error);
+  pres = data; nDocs++;
+  mostrar("Presupuesto creado.", true);
+  renderBarra();
+  await cargarDetalle();
+};
+
+window.__pres = (id) => { PRES_ID = id; return iniciar(); };
+
 }
 
 // ---------- Inicio ----------
 cargarPaciente().then(() => {
   const t = new URLSearchParams(location.search).get("tab");   // ej: pacientes.html?id=...&tab=trat
-  if (t === "trat" || t === "pagos") verVista(t);
+  const pr = new URLSearchParams(location.search).get("presupuesto");
+  if (pr) verPresupuesto(pr);
+  else if (t === "trat" || t === "pagos") verVista(t);
 });
 </script>
 </body>
