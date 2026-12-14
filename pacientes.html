@@ -49,6 +49,30 @@ table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #eef0f3}
 th{color:#6b7280;font-size:12px}
 .vacio{color:#6b7280;padding:18px 0}
+.tabs button{padding:12px 14px;font-size:13px;color:#6b7280;border:0;background:none;border-bottom:3px solid transparent;cursor:pointer;font-family:inherit}
+.tabs button.on{color:#1b8ccf;font-weight:600;border-bottom-color:#1b8ccf;background:#eef4ff}
+.sub{color:#6b7280;font-size:12px;margin:-4px 0 12px}
+.grupo{font-size:13px;font-weight:600;margin:14px 0 8px;display:flex;gap:8px;align-items:center}
+.grupo span{color:#6b7280;font-weight:400}
+.trat{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:14px 16px;display:flex;align-items:center;gap:18px;margin-bottom:10px;cursor:pointer}
+.trat:hover{border-color:#1b8ccf}
+.tcol1{flex:1.4;font-size:13px}
+.tcol2{flex:1.2;font-size:12px}
+.tcol3{flex:1;text-align:right;font-size:13px}
+.gris{color:#6b7280;font-size:12px}
+.barra{height:6px;background:#e5e7eb;border-radius:3px;margin:6px 0 2px}
+.barra span{display:block;height:6px;background:#16a34a;border-radius:3px}
+.etq{display:inline-block;background:#fee2e2;color:#b91c1c;font-size:11px;padding:2px 8px;border-radius:4px;margin-top:4px}
+.rojo{color:#b91c1c}
+.flecha{color:#9ca3af;font-size:20px}
+.deuda{margin-bottom:14px}
+.deuda b{display:block;font-size:22px}
+.subtabs{display:flex;gap:18px;border-bottom:1px solid #e5e7eb;margin-bottom:10px;font-size:13px}
+.subtabs span{padding:8px 0;color:#6b7280}
+.subtabs span.on{color:#1b8ccf;border-bottom:2px solid #1b8ccf;font-weight:600}
+.subtabs span.dis{opacity:.5}
+.lnk{color:#1b8ccf;text-decoration:none}
+.der{text-align:right}
 </style>
 </head>
 <body>
@@ -71,15 +95,15 @@ th{color:#6b7280;font-size:12px}
 </div>
 
 <div class="tabs">
-  <a class="on" href="pacientes.html" id="tabDatos">Datos administrativos</a>
-  <a href="#" id="tabTrat">Tratamientos</a>
+  <button class="on" id="tabDatos">Datos administrativos</button>
+  <button id="tabTrat">Tratamientos</button>
   <span>Resumen</span>
   <span>Ficha clínica</span>
-  <span>Pagos y facturas</span>
+  <button id="tabPagos">Pagos realizados</button>
 </div>
 
 <div class="wrap">
-  <aside class="side">
+  <aside class="side" id="side">
     <h5>DATOS ADMINISTRATIVOS</h5>
     <div class="it on" data-v="datos">Datos personales</div>
     <div class="it" data-v="citas">Citas</div>
@@ -134,6 +158,36 @@ th{color:#6b7280;font-size:12px}
         <tbody id="citasT"></tbody>
       </table>
       <div class="vacio" id="citasVacio"></div>
+    </section>
+
+    <!-- Tratamientos del paciente -->
+    <section id="vTrat" hidden>
+      <div class="ttl">
+        <h2>Tratamientos</h2>
+        <div style="display:flex;gap:10px">
+          <select id="filtroTrat" style="width:150px"><option value="activos">Activos</option><option value="todos">Todos</option></select>
+          <input id="buscarTrat" placeholder="Buscar tratamiento o profesional" style="width:260px">
+        </div>
+      </div>
+      <div class="sub" id="resumenTrat"></div>
+      <div id="listaTrat"></div>
+      <div class="vacio" id="tratVacio"></div>
+    </section>
+
+    <!-- Pagos realizados del paciente -->
+    <section id="vPagos" hidden>
+      <div class="ttl"><h2>Pagos realizados</h2></div>
+      <div class="deuda"><span class="gris">Deuda pendiente</span><b id="deuda">S/.0.00</b></div>
+      <div class="subtabs">
+        <span class="on">Pagos</span><span class="dis">Documentos emitidos</span><span class="dis">Devoluciones</span>
+        <span class="dis">Pagos eliminados</span><span class="dis">Balance</span>
+      </div>
+      <div class="sub" id="resumenPagos"></div>
+      <table>
+        <thead><tr><th>Pago</th><th>Recepción</th><th>Medio de pago</th><th>Tratamiento</th><th style="text-align:right">Monto</th></tr></thead>
+        <tbody id="pagosT"></tbody>
+      </table>
+      <div class="vacio" id="pagosVacio"></div>
     </section>
   </main>
 </div>
@@ -264,9 +318,112 @@ async function cargarCitas(){
   $("citasVacio").textContent = (data || []).length ? "" : "Este paciente no tiene citas.";
 }
 
+// ---------- Vistas: Datos, Tratamientos, Pagos realizados ----------
+function verVista(v){
+  $("side").style.display = v === "datos" ? "" : "none";
+  $("vDatos").hidden = v !== "datos";
+  $("vCitas").hidden = true;
+  $("vTrat").hidden = v !== "trat";
+  $("vPagos").hidden = v !== "pagos";
+  $("tabDatos").classList.toggle("on", v === "datos");
+  $("tabTrat").classList.toggle("on", v === "trat");
+  $("tabPagos").classList.toggle("on", v === "pagos");
+  if (v !== "datos" && !pid) return mostrar("Guarde el paciente primero para ver esta sección.");
+  if (v === "trat") cargarTrat();
+  if (v === "pagos") cargarPagos();
+}
+$("tabDatos").onclick = () => verVista("datos");
+$("tabTrat").onclick = () => verVista("trat");
+$("tabPagos").onclick = () => verVista("pagos");
+
+const soles = (n) => "S/." + Number(n || 0).toFixed(2);
+const fechaCorta = (iso) => new Date(iso).toLocaleDateString("es-PE",
+  { timeZone: "America/Lima", day: "2-digit", month: "short", year: "numeric" });
+let trat = [], pagosTrat = [];
+
+async function cargarTrat(){
+  const [{ data, error }, { data: pg }] = await Promise.all([
+    supabase.from("presupuestos")
+      .select("id, numero, total, estado, created_at, presupuesto_detalles(id), usuarios!usuario_id(nombres, apellidos)")
+      .eq("paciente_id", pid).order("created_at", { ascending: false }),
+    supabase.from("pagos").select("presupuesto_id, monto, estado").eq("paciente_id", pid)
+  ]);
+  if (error) return mostrar("Error: " + error.message);
+  trat = data || [];
+  pagosTrat = pg || [];
+  renderTrat();
+}
+
+const pagadoDe = (id) => pagosTrat.filter(p => p.presupuesto_id === id && p.estado === "confirmado")
+  .reduce((s, p) => s + Number(p.monto), 0);
+
+function renderTrat(){
+  const f = $("filtroTrat").value, q = $("buscarTrat").value.trim().toLowerCase();
+  const lista = trat.filter(t => (f === "todos" || t.estado !== "rechazado") &&
+    (!q || `${t.numero} ${t.usuarios?.apellidos ?? ""} ${t.usuarios?.nombres ?? ""}`.toLowerCase().includes(q)));
+  const enEjec = lista.filter(t => t.estado !== "rechazado" && t.estado !== "vencido");
+  const otros = lista.filter(t => !enEjec.includes(t));
+  $("resumenTrat").textContent = `${trat.length} tratamientos · ordenados por fecha de creación`;
+
+  const tarjeta = (t) => {
+    const total = Number(t.total), pag = pagadoDe(t.id), saldo = total - pag;
+    const n = (t.presupuesto_detalles || []).length;
+    const pct = total > 0 ? Math.min(100, Math.round(pag / total * 100)) : 0;
+    const prof = t.usuarios ? `Dr(a). ${esc(t.usuarios.apellidos)} ${esc(t.usuarios.nombres)}` : "Sin profesional";
+    return `<div class="trat" data-id="${t.id}">
+      <div class="tcol1"><b>Tratamiento</b> <span class="gris">#${esc(t.numero)}</span>
+        <div class="gris">${prof} · General</div>
+        <div class="gris">Creado: ${fechaCorta(t.created_at)}</div></div>
+      <div class="tcol2"><div class="gris">${n} prestaciones</div>
+        <div class="barra"><span style="width:${pct}%"></span></div><small>${pct}%</small></div>
+      <div class="tcol3"><div class="gris">Total presupuesto</div><b>${soles(total)}</b></div>
+      <div class="tcol3"><div class="gris">Abonado</div><b>${soles(pag)}</b></div>
+      <div class="tcol3"><div class="gris">Saldo por abonar</div>
+        <b class="${saldo > 0 ? "rojo" : ""}">${soles(saldo)}</b>${saldo > 0 ? '<br><span class="etq">Deudas</span>' : ""}</div>
+      <div class="flecha">›</div></div>`;
+  };
+  $("listaTrat").innerHTML =
+    (enEjec.length ? `<div class="grupo">En ejecución <span>${enEjec.length}</span></div>${enEjec.map(tarjeta).join("")}` : "") +
+    (otros.length ? `<div class="grupo">Finalizados <span>${otros.length}</span></div>${otros.map(tarjeta).join("")}` : "");
+  $("tratVacio").textContent = lista.length ? "" : "Este paciente no tiene tratamientos.";
+}
+$("filtroTrat").onchange = renderTrat;
+$("buscarTrat").oninput = renderTrat;
+// Al hacer clic en un tratamiento se abre su presupuesto
+$("listaTrat").addEventListener("click", (e) => {
+  if (e.target.closest(".trat")) location.href = `presupuesto.html?paciente=${pid}`;
+});
+
+async function cargarPagos(){
+  const [{ data, error }, { data: pres }] = await Promise.all([
+    supabase.from("pagos")
+      .select("id, monto, metodo_pago, referencia, fecha_pago, estado, presupuestos(numero), usuarios!usuario_id(nombres, apellidos)")
+      .eq("paciente_id", pid).order("fecha_pago", { ascending: false }),
+    supabase.from("presupuestos").select("total").eq("paciente_id", pid)
+  ]);
+  if (error) return mostrar("Error: " + error.message);
+  const pagos = data || [];
+  const confirmados = pagos.filter(p => p.estado === "confirmado");
+  const recibido = confirmados.reduce((s, p) => s + Number(p.monto), 0);
+  const totalPres = (pres || []).reduce((s, p) => s + Number(p.total), 0);
+  $("deuda").textContent = soles(totalPres - recibido);
+  $("resumenPagos").textContent = `${confirmados.length} pagos · Total recibido ${soles(recibido)} · ` +
+    `Anulados: ${pagos.length - confirmados.length}`;
+
+  $("pagosT").innerHTML = pagos.map(p => `<tr style="${p.estado === "anulado" ? "color:#9ca3af" : ""}">
+    <td><b>#${esc(p.id.slice(0, 8))}</b>${p.referencia ? `<div class="gris">Ref. ${esc(p.referencia)}</div>` : ""}</td>
+    <td>${fechaCorta(p.fecha_pago)}</td>
+    <td>${esc(p.metodo_pago)}<div class="gris">Recibido por ${p.usuarios ? esc(p.usuarios.nombres + " " + p.usuarios.apellidos) : "—"}, en Sede - J.L. Bustamante</div></td>
+    <td><a class="lnk" href="presupuesto.html?paciente=${pid}">#${esc(p.presupuestos?.numero ?? "—")}</a></td>
+    <td class="der"><b>${soles(p.monto)}</b>${p.estado === "anulado" ? '<div class="rojo">Anulado</div>' : ""}</td></tr>`).join("");
+  $("pagosVacio").textContent = pagos.length ? "" : "Este paciente no tiene pagos registrados.";
+}
+
 // ---------- Inicio ----------
-if (!pid) $("tabTrat").style.opacity = ".5";
-cargarPaciente();
+cargarPaciente().then(() => {
+  const t = new URLSearchParams(location.search).get("tab");   // ej: pacientes.html?id=...&tab=trat
+  if (t === "trat" || t === "pagos") verVista(t);
+});
 </script>
 </body>
 </html>
