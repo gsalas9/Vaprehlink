@@ -537,6 +537,23 @@ function abrirWhatsApp(id){
   window.open(`https://wa.me/${numero}?text=${encodeURIComponent(texto)}`, "_blank");
 }
 
+// Abre WhatsApp Web con el mensaje de confirmación ya escrito
+const DIAS_L = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+function abrirWhatsApp(id){
+  const c = citas.find(x => x.id === id);
+  if (!c) return;
+  const cel = String(c.pacientes?.celular ?? "").replace(/\D/g, "");
+  if (!cel) return alert("Este paciente no tiene celular registrado.");
+  const numero = cel.length === 9 ? "51" + cel : cel;   // Perú: 51 + número de 9 dígitos
+  const ymd = aYMD(new Date(c.fecha_hora_inicio));
+  const dow = new Date(ymd + "T12:00:00Z").getUTCDay();
+  const fechaTxt = `${DIAS_L[dow]} ${Number(ymd.slice(8))} de ${MESES[Number(ymd.slice(5,7)) - 1].toLowerCase()}`;
+  const doctor = c.odontologos ? `Dr(a). ${c.odontologos.nombres} ${c.odontologos.apellidos}` : "nuestro equipo";
+  const texto = `Hola ${c.pacientes?.nombres ?? ""}, te escribimos de Clínica Vapreh para confirmar tu cita del ` +
+    `${fechaTxt} a las ${hora(c.fecha_hora_inicio)} con ${doctor}. Esperamos tu respuesta.`;
+  window.open(`https://wa.me/${numero}?text=${encodeURIComponent(texto)}`, "_blank");
+}
+
 // Cambiar estado: actualiza citas y registra el cambio en citas_historial
 $("lista").addEventListener("change", async (e) => {
   const sel = e.target.closest("select[data-cita]");
