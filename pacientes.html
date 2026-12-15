@@ -1059,21 +1059,43 @@ $("p_fPago").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!pres) return mostrar("Primero cree un presupuesto.");
   const monto = Number($("p_monto").value);
-  const seleccion = [...selSaldo];
-  const saldosSel = detalles.filter(d => selSaldo.has(d.id))
-    .reduce((s,d) => s + (Number(d.subtotal) - (pagadoPor[d.id] || 0)), 0);
-  const { error } = await supabase.rpc("registrar_pago", {
-    p_paciente: pacienteId, p_presupuesto: pres.id, p_monto: monto,
-    p_metodo: $("p_metodo").value, p_referencia: $("p_ref").value || null,
-    p_usuario: uid, p_detalles: seleccion
-  });
-  if (error) return mostrarError(error);
-  const libre = Math.max(0, monto - saldosSel);
+  if (!(monto > 0)) return mostrar("El monto debe ser mayor a 0.");
+
+  // Prestaciones seleccionadas (realizadas), de menor saldo a mayor saldo
+  const elegidas = detalles.filter(d => selSaldo.has(d.id))
+    .map(d => ({ id: d.id, saldo: Number(d.subtotal) - (pagadoPor[d.id] || 0) }))
+    .filter(x => x.saldo > 0)
+    .sort((x, y) => x.saldo - y.saldo);
+
+  // 1) Registrar el pago
+  const { data: { session } } = await supabase.auth.getSession();
+  const { data: pago, error: eP } = await supabase.from("pagos").insert({
+    paciente_id: pacienteId, presupuesto_id: pres.id, monto,
+    metodo_pago: $("p_metodo").value, referencia: $("p_ref").value || null,
+    estado: "confirmado", usuario_id: session?.user?.id ?? null
+  }).select("id").single();
+  if (eP) return mostrarError(eP);
+
+  // 2) Repartir el monto entre las prestaciones seleccionadas; el sobrante queda como abono libre
+  let resto = monto;
+  const filas = [];
+  for (const x of elegidas) {
+    if (resto <= 0) break;
+    const m = Math.min(x.saldo, resto);
+    filas.push({ pago_id: pago.id, detalle_id: x.id, monto: Number(m.toFixed(2)) });
+    resto -= m;
+  }
+  if (filas.length) {
+    const { error: eA } = await supabase.from("pago_asignaciones").insert(filas);
+    if (eA) return mostrarError(eA);
+  }
+
   e.target.reset();
   selSaldo.clear();
-  mostrar("Pago registrado." + (libre > 0 ? ` Sobrante ${soles(libre)} registrado como abono libre.` : ""), true);
+  mostrar("Pago registrado." + (resto > 0 ? ` Sobrante ${soles(resto)} registrado como abono libre.` : ""), true);
   cargarDetalle();
 });
+
 $("p_pagos_t").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-anular]");
   if (!b || !confirm("¿Anular este pago?")) return;
