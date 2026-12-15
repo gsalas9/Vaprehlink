@@ -160,6 +160,9 @@ th{color:#6b7280;font-size:12px}
 .deuda-p[hidden]{display:none}
 .rojo-p{background:#fee2e2;color:#b91c1c}
 .verde-p{background:#dcfce7;color:#166534}
+#vPres .layout{padding:0;margin:0;align-items:start}
+#vPres .right{top:0}
+#vPres > .layout > main > .card:first-child{margin-top:0}
 </style>
 </head>
 <body>
@@ -279,13 +282,7 @@ th{color:#6b7280;font-size:12px}
   
     <!-- Hoja de presupuesto del tratamiento seleccionado -->
     <section id="vPres" hidden>
-      <div class="ttl"><button class="btn" id="volverTrat">‹ Volver a tratamientos</button></div>
-
-
-
-
-<div class="ttl"><span></span><button class="btn azul" id="p_btnPago">$ Recibir pago</button></div>
-<div class="layout">
+      <div class="layout">
   <!-- Izquierda: resumen del tratamiento -->
   <aside>
     <div class="tbox">
@@ -635,7 +632,6 @@ function verPresupuesto(id){
   $("vPres").hidden = false;
   window.__pres(id);
 }
-$("volverTrat").onclick = () => verVista("trat");
 
 async function borrarTratamiento(id){
   const t = trat.find(x => x.id === id);
@@ -1057,7 +1053,6 @@ $("p_det").addEventListener("click", async (e) => {
 });
 
 // ---------- Pagos ----------
-$("p_btnPago").onclick = () => $("p_pagos").scrollIntoView({ behavior: "smooth" });
 $("p_fPago").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!pres) return mostrar("Primero cree un presupuesto.");
