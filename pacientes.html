@@ -163,6 +163,7 @@ th{color:#6b7280;font-size:12px}
 #vPres .layout{padding:0;margin:0;align-items:start}
 #vPres .right{top:0}
 #vPres > .layout > main > .card:first-child{margin-top:0}
+#vPres main{padding:0}
 </style>
 </head>
 <body>
@@ -256,6 +257,7 @@ th{color:#6b7280;font-size:12px}
         <h2>Tratamientos</h2>
         <div style="display:flex;gap:10px">
           <select id="filtroTrat" style="width:150px"><option value="activos">Activos</option><option value="todos">Todos</option></select>
+          <button class="btn azul" id="btnNuevoTrat">+ Nuevo tratamiento</button>
           <input id="buscarTrat" placeholder="Buscar tratamiento o profesional" style="width:260px">
         </div>
       </div>
@@ -340,7 +342,6 @@ th{color:#6b7280;font-size:12px}
         <select id="p_diagSel"></select>
         <button class="btn sm" id="p_btnDiag">Marcar diagnóstico</button>
         <button class="btn sm" id="p_limpiar">Limpiar selección</button>
-        <button class="btn sm" id="p_guardarOdo">Guardar odontograma</button>
       </div>
     </section>
 
@@ -852,14 +853,15 @@ $("p_btnPrest").onclick = async () => {
 };
 
 // Marcar diagnóstico en las caras seleccionadas (se guarda con "Guardar odontograma")
-$("p_btnDiag").onclick = () => {
+$("p_btnDiag").onclick = async () => {
   if (!sel.size) return mostrar("Seleccione al menos una pieza o cara.");
   const d = DIAG[Number($("p_diagSel").value)];
   sel.forEach(k => diag[k] = d.c);
   sel.clear(); pintar();
-  mostrar(`Diagnóstico "${d.n}" marcado. Presione "Guardar odontograma".`, true);
+  await window.guardarOdontograma();
+  mostrar(`Diagnóstico "${d.n}" marcado y guardado.`, true);
 };
-$("p_guardarOdo").onclick = async () => {
+window.guardarOdontograma = async () => {
   const odontograma = {};
   Object.entries(diag).forEach(([k, cod]) => { const [n,f] = k.split("-"); (odontograma[n] ??= {})[f] = cod; });
   const { error } = await supabase.from("diagnostico_odontograma")
@@ -1075,6 +1077,8 @@ $("p_fPago").addEventListener("submit", async (e) => {
 $("p_pagos_t").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-anular]");
   if (!b || !confirm("¿Anular este pago?")) return;
+  // Se borran las asignaciones del pago: los saldos de las prestaciones vuelven a subir
+  await supabase.from("pago_asignaciones").delete().eq("pago_id", b.dataset.anular);
   const { error } = await supabase.from("pagos").update({ estado: "anulado" }).eq("id", b.dataset.anular);
   if (error) return mostrarError(error);
   cargarDetalle();
@@ -1101,6 +1105,18 @@ $("p_guardarObs").onclick = async () => {
 window.__pres = (id) => { PRES_ID = id; return iniciar(); };
 
 }
+
+$("btnNuevoTrat").onclick = async () => {
+  if (!pid) return mostrar("Guarde el paciente primero.");
+  const { data: { session } } = await supabase.auth.getSession();
+  const vence = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+  const { data, error } = await supabase.from("presupuestos").insert({
+    numero: "PRE-" + Date.now(), paciente_id: pid, usuario_id: session?.user?.id ?? null,
+    fecha_vencimiento: vence, estado: "pendiente", subtotal: 0, descuento: 0, total: 0
+  }).select("id").single();
+  if (error) return mostrar("Error: " + error.message);
+  verPresupuesto(data.id);   // abre el tratamiento recién creado
+};
 
 // ---------- Inicio ----------
 cargarPaciente().then(() => {
