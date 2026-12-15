@@ -156,6 +156,10 @@ th{color:#6b7280;font-size:12px}
 .circ.on::after{content:"";position:absolute;left:6px;top:2px;width:4px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .saldo-btn{cursor:pointer;font-weight:600;padding:3px 8px;border-radius:6px;border:1px solid transparent;display:inline-block}
 .saldo-btn.sel{background:#bae6fd;border-color:#0284c7}
+.deuda-p{margin-top:12px;padding:10px 12px;border-radius:8px;font-size:13px;display:flex;justify-content:space-between;align-items:center}
+.deuda-p[hidden]{display:none}
+.rojo-p{background:#fee2e2;color:#b91c1c}
+.verde-p{background:#dcfce7;color:#166534}
 </style>
 </head>
 <body>
@@ -286,13 +290,12 @@ th{color:#6b7280;font-size:12px}
   <aside>
     <div class="tbox">
       <div class="tit">Tratamiento <span id="p_numero"></span></div>
-      <button class="btn sm" id="p_nuevo" style="width:100%;margin-bottom:6px">+ Nuevo presupuesto</button>
       <div class="lbl">Presupuesto total</div>
       <div class="big" id="p_total">S/.0.00</div>
-      <div class="fila"><span>Descuento comercial</span><span id="p_descuento">S/.0.00</span></div>
       <div class="fila"><span>Realizado</span><span id="p_realizado">S/.0.00</span></div>
       <div class="fila"><span>Abonado</span><span id="p_abonado">S/.0.00</span></div>
       <div class="fila"><b>Saldo por abonar</b><b id="p_saldo">S/.0.00</b></div>
+      <div class="deuda-p" id="p_deudaBox" hidden><span id="p_deudaTit">Deuda</span><b id="p_deudaVal">S/.0.00</b></div>
     </div>
 
     <div class="card">
@@ -985,10 +988,15 @@ function render(){
   const realizado = detalles.filter(d => d.realizada).reduce((s,d) => s + Number(d.subtotal), 0);
   $("p_numero").textContent = "#" + pres.numero;
   $("p_total").textContent = soles(total);
-  $("p_descuento").textContent = soles(pres.descuento);
   $("p_realizado").textContent = soles(realizado);
   $("p_abonado").textContent = soles(pagado);
   $("p_saldo").textContent = soles(total - pagado);
+  // Realizado mayor que abonado: deuda (rojo). Abonado mayor que realizado: abono libre (verde). Igual: no se muestra.
+  const dif = realizado - pagado;
+  $("p_deudaBox").hidden = dif === 0;
+  $("p_deudaBox").className = "deuda-p " + (dif > 0 ? "rojo-p" : "verde-p");
+  $("p_deudaTit").textContent = dif > 0 ? "Deuda" : "Abono libre";
+  $("p_deudaVal").textContent = soles(Math.abs(dif));
   $("p_estado").value = pres.estado ?? "pendiente";
   $("p_vence").textContent = pres.fecha_vencimiento ?? "—";
   $("p_obs").value = pres.observaciones ?? "";
@@ -1093,18 +1101,6 @@ $("p_guardarObs").onclick = async () => {
   if (error) return mostrarError(error);
   Object.assign(pres, cambios);
   mostrar("Comentario guardado.", true);
-};
-$("p_nuevo").onclick = async () => {
-  const vence = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
-  const { data, error } = await supabase.from("presupuestos").insert({
-    numero: "PRE-" + Date.now(), paciente_id: pacienteId, usuario_id: uid,
-    fecha_vencimiento: vence, estado: "pendiente", subtotal: 0, descuento: 0, total: 0
-  }).select().single();
-  if (error) return mostrarError(error);
-  pres = data; nDocs++;
-  mostrar("Presupuesto creado.", true);
-  renderBarra();
-  await cargarDetalle();
 };
 
 window.__pres = (id) => { PRES_ID = id; return iniciar(); };
