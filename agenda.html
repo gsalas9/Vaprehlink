@@ -535,7 +535,7 @@ function abrirWhatsApp(id){
   const doctor = c.odontologos ? `Dr(a). ${c.odontologos.nombres} ${c.odontologos.apellidos}` : "nuestro equipo";
   const texto = `Hola ${c.pacientes?.nombres ?? ""}, te escribimos de Clínica Vapreh para confirmar tu cita del ` +
     `${fechaTxt} a las ${hora(c.fecha_hora_inicio)} con ${doctor}. Esperamos tu respuesta.`;
-  window.open(`https://wa.me/${numero}?text=${encodeURIComponent(texto)}`, "_blank");
+  window.open(`https://web.whatsapp.com/send?phone=${numero}&text=${encodeURIComponent(texto)}`, "_blank");
 }
 
 // Cambiar estado: actualiza citas y registra el cambio en citas_historial
