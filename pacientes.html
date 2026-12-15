@@ -177,10 +177,6 @@ th{color:#6b7280;font-size:12px}
     <div class="mt" id="mt">Complete los datos y guarde</div>
   </div>
   <span class="sp"></span>
-  <div class="buscar">
-    <input id="buscarPac" placeholder="Buscar paciente para editar">
-    <div id="resBuscar"></div>
-  </div>
   <button class="btn" id="btnNuevo">+ Nuevo paciente</button>
   <a class="btn" id="linkAgenda" href="agenda.html">📅 Agendar</a>
 </div>
@@ -306,7 +302,6 @@ th{color:#6b7280;font-size:12px}
           <option>pendiente</option><option>aceptado</option><option>rechazado</option><option>vencido</option>
         </select></div></div>
       <div class="dato"><div><small>Vence</small><span id="p_vence">—</span></div></div>
-      <button class="btn sm azul" id="p_guardarEstado" style="width:100%;margin-top:8px">Guardar datos</button>
     </div>
 
     <div class="card">
@@ -468,24 +463,6 @@ $("form").addEventListener("submit", async (e) => {
 });
 
 // ---------- Buscar paciente existente ----------
-let timerBusq = null;
-$("buscarPac").addEventListener("input", () => {
-  clearTimeout(timerBusq);
-  const t = $("buscarPac").value.trim();
-  if (t.length < 2) { $("resBuscar").style.display = "none"; return; }
-  timerBusq = setTimeout(async () => {
-    const pal = t.replace(/[,()]/g, "").split(/\s+/)[0];
-    const { data } = await supabase.from("pacientes").select("id, nombres, apellidos, numero_documento")
-      .or(`nombres.ilike.%${pal}%,apellidos.ilike.%${pal}%,numero_documento.ilike.%${pal}%`).limit(10);
-    $("resBuscar").innerHTML = (data || []).map(p =>
-      `<div data-id="${p.id}">${esc(p.nombres)} ${esc(p.apellidos)} <span style="color:#6b7280">${esc(p.numero_documento ?? "")}</span></div>`
-    ).join("") || '<div style="color:#6b7280">Sin resultados</div>';
-    $("resBuscar").style.display = "block";
-  }, 250);
-});
-$("resBuscar").addEventListener("click", (e) => {
-  const it = e.target.closest("[data-id]"); if (it) location.href = `pacientes.html?id=${it.dataset.id}`;
-});
 $("btnNuevo").onclick = () => { location.href = "pacientes.html"; };
 
 // ---------- Pestaña Citas ----------
@@ -961,6 +938,41 @@ async function cargarAsignaciones(){
     .forEach(a => pagadoPor[a.detalle_id] = (pagadoPor[a.detalle_id] || 0) + Number(a.monto));
 }
 
+// Abono libre (pagos sin asignar) -> prestaciones realizadas con saldo pendiente, de menor saldo a mayor.
+// Crea las filas en pago_asignaciones; devuelve true si insertó alguna.
+async function aplicarAbonoLibre(){
+  const confirmados = pagos.filter(p => p.estado === "confirmado");
+  if (!confirmados.length) return false;
+  const { data: asig } = await supabase.from("pago_asignaciones")
+    .select("pago_id, monto").in("pago_id", confirmados.map(p => p.id));
+  const usado = {};
+  (asig || []).forEach(a => usado[a.pago_id] = (usado[a.pago_id] || 0) + Number(a.monto));
+  const libres = confirmados
+    .map(p => ({ pago_id: p.id, libre: Number(p.monto) - (usado[p.id] || 0) }))
+    .filter(x => x.libre > 0.005);
+  const pendientes = detalles.filter(d => d.realizada)
+    .map(d => ({ id: d.id, saldo: Number(d.subtotal) - (pagadoPor[d.id] || 0) }))
+    .filter(x => x.saldo > 0.005)
+    .sort((x, y) => x.saldo - y.saldo);
+
+  const filas = [];
+  for (const d of pendientes) {
+    let falta = d.saldo;
+    while (falta > 0.005 && libres.length) {
+      const L = libres[0];
+      const m = Math.min(falta, L.libre);
+      filas.push({ pago_id: L.pago_id, detalle_id: d.id, monto: Number(m.toFixed(2)) });
+      falta -= m;
+      L.libre -= m;
+      if (L.libre <= 0.005) libres.shift();
+    }
+  }
+  if (!filas.length) return false;
+  const { error } = await supabase.from("pago_asignaciones").insert(filas);
+  if (error) { mostrarError(error); return false; }
+  return true;
+}
+
 async function cargarDetalle(){
   const [{ data: det }, { data: pg }, { data: us }] = await Promise.all([
     supabase.from("presupuesto_detalles").select("*").eq("presupuesto_id", pres.id),
@@ -971,6 +983,7 @@ async function cargarDetalle(){
   detalles = det || [];
   pagos = pg || [];
   await cargarAsignaciones();
+  if (await aplicarAbonoLibre()) await cargarAsignaciones();
   $("p_profesional").textContent = us ? `Dr(a). ${us.nombres} ${us.apellidos}` : "—";
   render();
 }
@@ -1107,14 +1120,6 @@ $("p_pagos_t").addEventListener("click", async (e) => {
 });
 
 // ---------- Estado, comentario y nuevo presupuesto ----------
-$("p_guardarEstado").onclick = async () => {
-  if (!pres) return;
-  const cambios = { estado: $("p_estado").value };
-  const { error } = await supabase.from("presupuestos").update(cambios).eq("id", pres.id);
-  if (error) return mostrarError(error);
-  Object.assign(pres, cambios);
-  mostrar("Datos guardados.", true);
-};
 $("p_guardarObs").onclick = async () => {
   if (!pres) return;
   const cambios = { observaciones: $("p_obs").value.trim() || null };
