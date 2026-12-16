@@ -192,6 +192,18 @@ th{color:#6b7280;font-size:12px}
 .iconos-tabs .ri{width:40px;height:40px;border:0;background:none;border-radius:8px;cursor:pointer;font-size:17px;position:relative;display:flex;align-items:center;justify-content:center}
 .iconos-tabs .ri:hover{background:#eef4ff}
 .iconos-tabs .ri em{position:absolute;top:2px;right:4px;background:#1b8ccf;color:#fff;font-style:normal;font-size:10px;border-radius:8px;padding:0 5px;min-width:16px;text-align:center}
+
+/* ---- Odontograma: barra lateral más angosta, columna central ancha, piezas más grandes ---- */
+#vPres .layout{grid-template-columns:200px minmax(0,1fr);gap:12px;padding:0}
+#vPres .big{font-size:19px}
+#vPres .tooth svg{width:50px;height:65px}
+#vPres .odo{gap:4px 2px}
+#vPres .legend{font-size:11px;gap:8px;margin:0 0 8px;justify-content:flex-start}
+#vPres .legend i{width:9px;height:9px}
+@media (max-width:1366px){
+  #vPres .layout{grid-template-columns:200px minmax(0,1fr);gap:12px}
+  #vPres .tooth svg{width:100%;height:auto;max-width:54px}
+}
 </style>
 </head>
 <body>
@@ -348,8 +360,8 @@ th{color:#6b7280;font-size:12px}
         <button class="t">Temporal</button>
         <span style="color:#6b7280;font-size:12px">Odontograma Internacional FDI</span>
       </div>
-      <div class="odo" id="p_odo"></div>
       <div class="legend" id="p_leyenda"></div>
+      <div class="odo" id="p_odo"></div>
       <div class="selbar">
         <span class="muted" id="p_selTxt" style="color:#6b7280">Seleccione una cara o el número de una pieza.</span>
       </div>
