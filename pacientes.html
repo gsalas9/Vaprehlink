@@ -207,6 +207,17 @@ th{color:#6b7280;font-size:12px}
 .sel-diag{height:28px;min-height:0;width:200px;font-size:12px;padding:0 6px;margin-left:10px}
 #vPres .tabs{flex-wrap:nowrap;align-items:center}
 #vPres .tabs select.sel-diag,select.sel-diag{width:200px;height:28px;min-height:28px;margin-left:10px;flex:0 0 200px}
+.evol-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:300;align-items:center;justify-content:center}
+.evol-overlay.abierto{display:flex}
+.evol-caja{background:#fff;width:min(560px,94vw);border-radius:6px;box-shadow:0 10px 30px rgba(0,0,0,.25);overflow:hidden}
+.evol-head{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #e5e7eb;font-size:15px}
+.evol-x{border:0;background:none;font-size:18px;cursor:pointer}
+.evol-bar{display:flex;gap:4px;padding:8px 12px;background:#f3f4f6;border-bottom:1px solid #e5e7eb}
+.evol-bar button{border:1px solid #d1d5db;background:#fff;border-radius:4px;width:34px;height:30px;cursor:pointer;font-size:14px}
+.evol-texto{min-height:200px;max-height:50vh;overflow:auto;padding:12px 16px;font-size:14px;outline:none}
+.evol-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px;border-top:1px solid #e5e7eb}
+.evol-foot input{height:34px;border:1px solid #d1d5db;border-radius:4px;padding:0 8px}
+.btn.verde{background:#16a34a;color:#fff;border-color:#16a34a;height:36px;padding:0 14px;border-radius:4px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -427,6 +438,24 @@ th{color:#6b7280;font-size:12px}
   </main>
 </div>
 
+<div class="evol-overlay" id="evolOverlay">
+  <div class="evol-caja">
+    <div class="evol-head"><b>Nueva evolución</b><button type="button" class="evol-x" id="evolCerrar">✕</button></div>
+    <div class="evol-bar">
+      <button type="button" data-cmd="bold"><b>B</b></button>
+      <button type="button" data-cmd="italic"><i>I</i></button>
+      <button type="button" data-cmd="underline"><u>U</u></button>
+      <button type="button" data-cmd="insertUnorderedList">•</button>
+      <button type="button" data-cmd="insertOrderedList">1.</button>
+    </div>
+    <div id="evolTexto" class="evol-texto" contenteditable="true"></div>
+    <div class="evol-foot">
+      <input type="date" id="evolFecha">
+      <button type="button" class="btn verde" id="evolGuardar">Guardar evolución</button>
+    </div>
+    <div class="errp" id="evolMsg"></div>
+  </div>
+</div>
 <script type="module">
 import { supabase } from "./js/supabase.js";
 
@@ -932,6 +961,9 @@ async function iniciar(){
   renderDD();
 
   await cargarOdontograma();
+  const { count: cEvol } = await supabase.from("evoluciones")
+    .select("id", { count: "exact", head: true }).eq("paciente_id", pacienteId);
+  nEvol = cEvol || 0;
   await cargarCitas();
   await cargarUltimo();
 }
@@ -955,7 +987,7 @@ async function cargarCitas(){
 
 // Barra derecha: iconos con cantidades (sin texto)
 function renderBarra(){
-  const atendidas = citas.filter(c => c.estado === "atendida").length;
+  const atendidas = nEvol;
   const iconos = [
     ["✎", "Evoluciones", atendidas],
     ["℞", "Recetas", 0],
@@ -1116,6 +1148,7 @@ $("p_det").addEventListener("click", async (e) => {
     if (!nuevo) selSaldo.delete(chk.dataset.real);
     const { error } = await supabase.from("presupuesto_detalles").update({ realizada: nuevo }).eq("id", chk.dataset.real);
     if (error) return mostrarError(error);
+    if (nuevo) abrirEvolucion(chk.dataset.real);
     return cargarDetalle();
   }
   const sal = e.target.closest("[data-saldo]");
@@ -1197,6 +1230,45 @@ $("p_guardarObs").onclick = async () => {
 };
 
 window.__pres = (id) => { PRES_ID = id; return iniciar(); };
+
+// ---------- Evoluciones ----------
+let nEvol = 0;
+let evolDetalle = null;
+function abrirEvolucion(detalleId){
+  evolDetalle = detalleId ?? null;
+  $("evolTexto").innerHTML = "";
+  $("evolMsg").textContent = "";
+  $("evolFecha").value = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Lima" });
+  $("evolOverlay").classList.add("abierto");
+  $("evolTexto").focus();
+}
+$("evolCerrar").onclick = () => $("evolOverlay").classList.remove("abierto");
+$("evolOverlay").addEventListener("click", (e) => { if (e.target.id === "evolOverlay") $("evolOverlay").classList.remove("abierto"); });
+document.querySelectorAll("#evolOverlay [data-cmd]").forEach(b => b.addEventListener("mousedown", (e) => {
+  e.preventDefault();
+  document.execCommand(b.dataset.cmd);
+}));
+$("iconosTabs").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (b && b.title === "Evoluciones") abrirEvolucion(null);
+});
+$("evolGuardar").onclick = async () => {
+  // Si el campo texto está vacío no se registra nada
+  if (!$("evolTexto").textContent.trim()) return $("evolOverlay").classList.remove("abierto");
+  const { error } = await supabase.from("evoluciones").insert({
+    paciente_id: pacienteId,
+    presupuesto_id: pres ? pres.id : null,
+    detalle_id: evolDetalle ? Number(evolDetalle) : null,
+    usuario_id: await usuarioActual(),
+    fecha_evolucion: $("evolFecha").value || null,
+    evolucion: $("evolTexto").innerHTML.trim()
+  });
+  if (error) return ($("evolMsg").textContent = "Error: " + error.message);
+  $("evolOverlay").classList.remove("abierto");
+  nEvol++;
+  renderBarra();
+  mostrar("Evolución registrada.", true);
+};
 
 }
 
