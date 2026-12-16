@@ -218,6 +218,12 @@ th{color:#6b7280;font-size:12px}
 .evol-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px;border-top:1px solid #e5e7eb}
 .evol-foot input{height:34px;border:1px solid #d1d5db;border-radius:4px;padding:0 8px}
 .btn.verde{background:#16a34a;color:#fff;border-color:#16a34a;height:36px;padding:0 14px;border-radius:4px;cursor:pointer}
+.ms-wrap{position:relative}
+.ms-btn{width:100%;height:36px;border:1px solid #d1d5db;border-radius:6px;padding:0 10px;background:#fff;text-align:left;font-size:13px;font-family:inherit;color:#1f2937;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ms-panel{position:absolute;top:100%;left:0;right:0;z-index:20;margin-top:4px;max-height:280px;overflow-y:auto;background:#fff;border:1px solid #d1d5db;border-radius:6px;box-shadow:0 6px 16px rgba(0,0,0,.12);padding:6px}
+.ms-panel[hidden]{display:none}
+.ms-panel label{flex-direction:row;align-items:center;gap:8px;padding:6px 4px;font-size:13px;color:#1f2937;cursor:pointer}
+.ms-panel input[type="checkbox"]{width:auto;height:auto;margin:0}
 </style>
 </head>
 <body>
@@ -287,6 +293,35 @@ th{color:#6b7280;font-size:12px}
           <label>Email <input type="email" id="email"></label>
           <label>Dirección <input id="direccion"></label>
           <label class="chk"><input type="checkbox" id="activo" checked> Paciente activo</label>
+          <div style="grid-column:1/-1;display:flex;flex-direction:column;gap:5px;font-size:12px;color:#374151">
+            <span>Alertas médicas</span>
+            <div class="ms-wrap" id="alertasMedicas">
+              <button type="button" class="ms-btn" id="alertasBtn">Seleccione</button>
+              <div class="ms-panel" id="alertasPanel" hidden>
+      <label><input type="checkbox" value="Sin alergias"> Sin alergias</label>
+      <label><input type="checkbox" value="Alérgico a Ambroxol"> Alérgico a Ambroxol</label>
+      <label><input type="checkbox" value="Alérgico a Amoxicilina"> Alérgico a Amoxicilina</label>
+      <label><input type="checkbox" value="Alérgico a Dextrometorfano"> Alérgico a Dextrometorfano</label>
+      <label><input type="checkbox" value="Alérgico a Diclofenaco"> Alérgico a Diclofenaco</label>
+      <label><input type="checkbox" value="Alérgico a Ibuprofeno"> Alérgico a Ibuprofeno</label>
+      <label><input type="checkbox" value="Alérgico a Keterolaco"> Alérgico a Keterolaco</label>
+      <label><input type="checkbox" value="Alérgico a la Penicilina"> Alérgico a la Penicilina</label>
+      <label><input type="checkbox" value="Alérgico a Naproxeno"> Alérgico a Naproxeno</label>
+      <label><input type="checkbox" value="Alérgico a Orfenadrina"> Alérgico a Orfenadrina</label>
+      <label><input type="checkbox" value="Alérgico a otros medicamentos"> Alérgico a otros medicamentos</label>
+      <label><input type="checkbox" value="Alérgico al tramadol"> Alérgico al tramadol</label>
+      <label><input type="checkbox" value="ARRITMIAS"> ARRITMIAS</label>
+      <label><input type="checkbox" value="ASMA"> ASMA</label>
+      <label><input type="checkbox" value="COAGULACION LENTA"> COAGULACION LENTA</label>
+      <label><input type="checkbox" value="DIABETES"> DIABETES</label>
+      <label><input type="checkbox" value="Fumador"> Fumador</label>
+      <label><input type="checkbox" value="HIPERTENSION"> HIPERTENSION</label>
+      <label><input type="checkbox" value="HIPOTIROIDISMO"> HIPOTIROIDISMO</label>
+      <label><input type="checkbox" value="OSTEOPOROSIS"> OSTEOPOROSIS</label>
+      <label><input type="checkbox" value="PACIENTE CON TRANSTORNO DE ANSIEDAD"> PACIENTE CON TRANSTORNO DE ANSIEDAD</label>
+              </div>
+            </div>
+          </div>
         </div>
         <div id="msg"></div>
       </form>
@@ -471,6 +506,43 @@ $("distrito").innerHTML = '<option value="">Seleccionar</option>' + DISTRITOS.ma
 
 const mostrar = (t, ok = false) => { $("msg").className = ok ? "ok" : "err"; $("msg").textContent = t; };
 
+// ---------- Alertas médicas (multiselección) ----------
+const alertasBtn = $("alertasBtn");
+const alertasPanel = $("alertasPanel");
+const alertasChecks = [...alertasPanel.querySelectorAll('input[type="checkbox"]')];
+const SIN_ALERGIAS = "Sin alergias";
+const esAlergia = (v) => v.startsWith("Alérgico");
+
+function actualizarTextoAlertas(){
+  const sel = alertasChecks.filter(c => c.checked).map(c => c.value);
+  alertasBtn.textContent = sel.length ? sel.join(", ") : "Seleccione";
+}
+
+alertasBtn.onclick = (e) => { e.stopPropagation(); alertasPanel.hidden = !alertasPanel.hidden; };
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("#alertasMedicas")) alertasPanel.hidden = true;
+});
+
+alertasPanel.addEventListener("change", (e) => {
+  const c = e.target;
+  if (c.checked) {
+    if (c.value === SIN_ALERGIAS) {
+      alertasChecks.forEach(o => { if (esAlergia(o.value)) o.checked = false; });
+    } else if (esAlergia(c.value)) {
+      alertasChecks.find(o => o.value === SIN_ALERGIAS).checked = false;
+    }
+  }
+  actualizarTextoAlertas();
+});
+
+const getAlertasMedicas = () => alertasChecks.filter(c => c.checked).map(c => c.value);
+
+const setAlertasMedicas = (valores = []) => {
+  alertasChecks.forEach(c => c.checked = valores.includes(c.value));
+  actualizarTextoAlertas();
+};
+
+
 // Id del usuario en la tabla usuarios (se busca por correo; funciona aunque su id sea numérico o uuid)
 let _usuarioId;
 async function usuarioActual(){
@@ -499,6 +571,7 @@ async function cargarPaciente(){
   $("email").value = data.email ?? "";
   $("direccion").value = data.direccion ?? "";
   $("activo").checked = data.activo !== false;
+  setAlertasMedicas(data.alertas_medicas || []);
 
   $("nm").textContent = `${data.nombres} ${data.apellidos}`.toUpperCase();
   $("av").textContent = (data.nombres || "?")[0].toUpperCase();
@@ -522,7 +595,8 @@ function leerFormulario(){
     estado: $("estado").value,
     email: $("email").value.trim() || null,
     direccion: $("direccion").value.trim() || null,
-    activo: $("activo").checked
+    activo: $("activo").checked,
+    alertas_medicas: getAlertasMedicas()
   };
 }
 
