@@ -174,7 +174,7 @@ th{color:#6b7280;font-size:12px}
   #vPres .odo{grid-template-columns:repeat(16,minmax(0,1fr));gap:3px 1px}
   #vPres .tooth{min-width:0}
   #vPres .tooth svg{width:100%;height:auto;max-width:44px}
-  #vPres .num{font-size:10px;padding:0 2px}
+  #vPres .num{font-size:11px;padding:0 2px}
   #vPres .tabs{flex-wrap:wrap}
   /* Botones y campos más grandes para el dedo */
   #vPres .btn{min-height:40px;padding:0 12px;font-size:14px}
@@ -194,16 +194,17 @@ th{color:#6b7280;font-size:12px}
 .iconos-tabs .ri em{position:absolute;top:2px;right:4px;background:#1b8ccf;color:#fff;font-style:normal;font-size:10px;border-radius:8px;padding:0 5px;min-width:16px;text-align:center}
 
 /* ---- Odontograma: barra lateral más angosta, columna central ancha, piezas más grandes ---- */
-#vPres .layout{grid-template-columns:200px minmax(0,1fr);gap:12px;padding:0}
-#vPres .big{font-size:19px}
+#vPres .layout{grid-template-columns:250px minmax(0,1fr);gap:12px;padding:0}
+#vPres .big{font-size:18px}
 #vPres .tooth svg{width:50px;height:65px}
 #vPres .odo{gap:4px 2px}
 #vPres .legend{font-size:11px;gap:8px;margin:0 0 8px;justify-content:flex-start}
 #vPres .legend i{width:9px;height:9px}
 @media (max-width:1366px){
-  #vPres .layout{grid-template-columns:200px minmax(0,1fr);gap:12px}
-  #vPres .tooth svg{width:100%;height:auto;max-width:54px}
+  #vPres .layout{grid-template-columns:150px minmax(0,1fr);gap:12px}
+  #vPres .tooth svg{width:100%;height:auto;max-width:64px}
 }
+.sel-diag{height:28px;min-height:0;width:auto;font-size:12px;padding:0 6px;margin-left:10px}
 </style>
 </head>
 <body>
@@ -359,6 +360,7 @@ th{color:#6b7280;font-size:12px}
         <button class="t on">Permanente</button>
         <button class="t">Temporal</button>
         <span style="color:#6b7280;font-size:12px">Odontograma Internacional FDI</span>
+        <select id="p_diagSel" class="sel-diag"></select>
       </div>
       <div class="legend" id="p_leyenda"></div>
       <div class="odo" id="p_odo"></div>
@@ -375,9 +377,6 @@ th{color:#6b7280;font-size:12px}
         </div>
         <div class="errp" id="p_errPieza"></div>
         <button class="btn azul sm" id="p_btnPrest">+ Agregar prestación</button>
-        <select id="p_diagSel"></select>
-        <button class="btn sm" id="p_btnDiag">Marcar diagnóstico</button>
-        <button class="btn sm" id="p_limpiar">Limpiar selección</button>
       </div>
     </section>
 
@@ -800,7 +799,7 @@ function construirOdo(){
   });
   $("p_odo").innerHTML = h;
   $("p_leyenda").innerHTML = DIAG.map(d => `<span><i style="background:${d.col}"></i>${d.n}</span>`).join("");
-  $("p_diagSel").innerHTML = DIAG.map((d,i) => `<option value="${i}">${d.n}</option>`).join("");
+  $("p_diagSel").innerHTML = '<option value="">Seleccionar diagnóstico</option>' + DIAG.map((d,i) => `<option value="${i}">${d.n}</option>`).join("");
 }
 function errorPieza(t){ $("p_errPieza").textContent = t; }
 
@@ -863,21 +862,23 @@ $("p_odo").addEventListener("click", (e) => {
   } else return;
   pintar();
 });
-$("p_limpiar").onclick = () => { sel.clear(); pintar(); };
 
 // Agregar prestación a las piezas seleccionadas (una línea por pieza)
 $("p_btnPrest").onclick = async () => {
-  if (!sel.size) return errorPieza("Seleccione al menos una pieza o cara.");
   if (!prestSel) return mostrar("Seleccione una prestación.");
+  if (prestSel.pieza && !sel.size) return errorPieza("Seleccione al menos una pieza o cara.");
   if (!pres) return mostrar("Primero cree un presupuesto con \"+ Nuevo presupuesto\".");
   const p = prestSel;
   const g = {};
   sel.forEach(k => { const [n,f] = k.split("-"); (g[n] ??= []).push(f); });
-  const filas = Object.keys(g).sort((a,b)=>a-b).map(n => ({
-    presupuesto_id: pres.id, prestacion_id: p.id, descripcion: p.nombre,
-    pieza: `${n} (${g[n].sort().join(", ")})`, precio_unitario: p.precio_base,
-    descuento: 0, subtotal: p.precio_base
-  }));
+  const filas = sel.size
+    ? Object.keys(g).sort((a,b)=>a-b).map(n => ({
+        presupuesto_id: pres.id, prestacion_id: p.id, descripcion: p.nombre,
+        pieza: `${n} (${g[n].sort().join(", ")})`, precio_unitario: p.precio_base,
+        descuento: 0, subtotal: p.precio_base
+      }))
+    : [{ presupuesto_id: pres.id, prestacion_id: p.id, descripcion: p.nombre, pieza: null,
+         precio_unitario: p.precio_base, descuento: 0, subtotal: p.precio_base }];
   const { error } = await supabase.from("presupuesto_detalles").insert(filas);
   if (error) return mostrarError(error);
   sel.clear(); pintar();
@@ -885,11 +886,14 @@ $("p_btnPrest").onclick = async () => {
 };
 
 // Marcar diagnóstico en las caras seleccionadas (se guarda con "Guardar odontograma")
-$("p_btnDiag").onclick = async () => {
-  if (!sel.size) return mostrar("Seleccione al menos una pieza o cara.");
-  const d = DIAG[Number($("p_diagSel").value)];
+$("p_diagSel").onchange = async () => {
+  const v = $("p_diagSel").value;
+  if (v === "") return;
+  if (!sel.size) { $("p_diagSel").value = ""; return errorPieza("Seleccione al menos una pieza o cara."); }
+  const d = DIAG[Number(v)];
   sel.forEach(k => diag[k] = d.c);
   sel.clear(); pintar();
+  $("p_diagSel").value = "";
   await window.guardarOdontograma();
   mostrar(`Diagnóstico "${d.n}" marcado y guardado.`, true);
 };
@@ -919,7 +923,7 @@ async function iniciar(){
   construirOdo();
   if (!pacienteId) return mostrar("Falta el paciente. Abra esta página desde la agenda.");
 
-  const { data: prs } = await supabase.from("prestaciones").select("id, nombre, precio_base, categoria_id").eq("activo", true).order("nombre");
+  const { data: prs } = await supabase.from("prestaciones").select("id, nombre, precio_base, categoria_id, pieza").eq("activo", true).order("nombre");
   const { data: cats } = await supabase.from("categorias_prestaciones").select("id, nombre").eq("activo", true).order("nombre");
   categorias = cats || [];
   prests = prs || [];
