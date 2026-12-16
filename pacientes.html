@@ -1256,11 +1256,14 @@ $("p_fPago").addEventListener("submit", async (e) => {
 
   // 1) Registrar el pago
   const { data: { session } } = await supabase.auth.getSession();
-  const { data: pago, error: eP } = await supabase.from("pagos").insert({
-    paciente_id: pacienteId, presupuesto_id: pres.id, monto,
-    metodo_pago: $("p_metodo").value, referencia: $("p_ref").value || null,
-    estado: "confirmado", usuario_id: await usuarioActual()
-  }).select("id").single();
+  const { data: pago, error: eP } = await supabase.rpc("registrar_pago", {
+  p_paciente_id: Number(pacienteId),
+  p_presupuesto_id: pres.id,
+  p_monto: monto,
+  p_metodo_pago: $("p_metodo").value,
+  p_referencia: $("p_ref").value || null,
+  p_observaciones: null
+});
   if (eP) return mostrarError(eP);
 
   // 2) Repartir el monto entre las prestaciones seleccionadas; el sobrante queda como abono libre
