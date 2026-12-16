@@ -524,7 +524,7 @@ $("profesional").addEventListener("change", () => {
 // Abre WhatsApp Web con el mensaje de confirmación ya escrito
 const DIAS_L = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
 function abrirWhatsApp(id){
-  const c = [...citas, ...(typeof citasSemana !== "undefined" ? citasSemana : [])].find(x => x.id === id);
+  const c = [...citas, ...(typeof citasSemana !== "undefined" ? citasSemana : [])].find(x => String(x.id) === String(id));
   if (!c) return;
   const cel = String(c.pacientes?.celular ?? "").replace(/\D/g, "");
   if (!cel) return alert("Este paciente no tiene celular registrado.");
@@ -703,7 +703,7 @@ $("semana").addEventListener("click", (e) => {
   if (sl && !sl.classList.contains("almuerzo")) return abrirAgendarDesde(sl.dataset.d, sl.dataset.h);
   const b = e.target.closest(".bloque");
   if (b) {
-    const c = citasSemana.find(x => x.id === b.dataset.cita);
+    const c = citasSemana.find(x => String(x.id) === b.dataset.cita);
     if (c) abrirPopup(c);
   }
 });
@@ -713,7 +713,7 @@ $("semana").addEventListener("pointerdown", (e) => {
   const h = e.target.closest(".h-top,.h-bot"); if (!h) return;
   e.preventDefault();
   const el = h.closest(".bloque");
-  const c = citasSemana.find(x => x.id === el.dataset.cita);
+  const c = citasSemana.find(x => String(x.id) === el.dataset.cita);
   const [a, b] = rangoCita(c);
   drag = { c, el, tipo: h.classList.contains("h-top") ? "top" : "bot", y0: e.clientY, a, b, na: a, nb: b, moved: false };
 });
@@ -767,10 +767,18 @@ $("confSi").onclick = async () => {
 };
 
 // ---------- Inicio ----------
+// Id de la tabla usuarios que se usa en las relaciones (id2 int4); id es el uuid de autenticación
+async function usuarioActual(){
+  const { data: { session } } = await supabase.auth.getSession();
+  const { data } = await supabase.from("usuarios").select("id2")
+    .eq("id", session?.user?.id ?? "").maybeSingle();
+  return data?.id2 ?? null;
+}
+
 async function iniciar(){
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) { location.href = "index.html"; return; }
-  uid = session.user.id;
+  uid = await usuarioActual();
 
   const { data: ods } = await supabase.from("odontologos")
     .select("id, nombres, apellidos").eq("activo", true).order("apellidos");

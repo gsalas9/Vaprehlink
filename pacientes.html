@@ -429,6 +429,17 @@ $("distrito").innerHTML = '<option value="">Seleccionar</option>' + DISTRITOS.ma
 
 const mostrar = (t, ok = false) => { $("msg").className = ok ? "ok" : "err"; $("msg").textContent = t; };
 
+// Id del usuario en la tabla usuarios (se busca por correo; funciona aunque su id sea numérico o uuid)
+let _usuarioId;
+async function usuarioActual(){
+  if (_usuarioId !== undefined) return _usuarioId;
+  const { data: { session } } = await supabase.auth.getSession();
+  const { data } = await supabase.from("usuarios").select("id2")
+    .eq("id", session?.user?.id ?? "").maybeSingle();
+  _usuarioId = data?.id2 ?? null;
+  return _usuarioId;
+}
+
 // ---------- Cargar paciente (edición) ----------
 async function cargarPaciente(){
   if (!pid) return;
@@ -449,7 +460,7 @@ async function cargarPaciente(){
 
   $("nm").textContent = `${data.nombres} ${data.apellidos}`.toUpperCase();
   $("av").textContent = (data.nombres || "?")[0].toUpperCase();
-  $("mt").textContent = `ID ${data.id.slice(0,8)} · ${data.tipo_documento ?? "DNI"} ${data.numero_documento ?? ""}`;
+  $("mt").textContent = `ID ${String(data.id).slice(0,8)} · ${data.tipo_documento ?? "DNI"} ${data.numero_documento ?? ""}`;
   $("tabTrat").href = `presupuesto.html?paciente=${pid}`;
   $("linkAgenda").href = "agenda.html";
   $("btnGuardar").textContent = "Guardar cambios";
@@ -620,7 +631,7 @@ async function cargarPagos(){
 
   pagosLista = pagos;
   $("pagosT").innerHTML = pagos.map(p => `<tr style="${p.estado === "anulado" ? "color:#9ca3af" : ""}">
-    <td><b>#${esc(p.id.slice(0, 8))}</b>${p.referencia ? `<div class="gris">Ref. ${esc(p.referencia)}</div>` : ""}</td>
+    <td><b>#${esc(String(p.id).slice(0, 8))}</b>${p.referencia ? `<div class="gris">Ref. ${esc(p.referencia)}</div>` : ""}</td>
     <td>${fechaCorta(p.fecha_pago)}</td>
     <td>${esc(p.metodo_pago)}<div class="gris">Recibido por ${p.usuarios ? esc(p.usuarios.nombres + " " + p.usuarios.apellidos) : "—"}, en Sede - J.L. Bustamante</div></td>
     <td><a class="lnk" href="#" data-pres="${p.presupuesto_id}">#${esc(p.presupuestos?.numero ?? "—")}</a></td>
@@ -644,7 +655,7 @@ function verPresupuesto(id){
 }
 
 async function borrarTratamiento(id){
-  const t = trat.find(x => x.id === id);
+  const t = trat.find(x => String(x.id) === String(id));
   const conPagos = pagosTrat.filter(p => p.presupuesto_id === id).length;
   const aviso = conPagos ? ` Tiene ${conPagos} pago(s): se conservarán sin tratamiento asociado.` : "";
   if (!confirm(`¿Eliminar el tratamiento #${t?.numero ?? ""}? Se borrarán sus prestaciones. Esta acción no se puede deshacer.${aviso}`)) return;
@@ -673,7 +684,7 @@ $("pagosT").addEventListener("click", async (e) => {
   const op = e.target.closest("[data-op]");
   if (!op) return;
   const id = op.closest("[data-menu]").dataset.menu;
-  const pago = pagosLista.find(p => p.id === id);
+  const pago = pagosLista.find(p => String(p.id) === String(id));
   op.closest(".menu-pago").classList.remove("abierto");
   if (op.dataset.op === "comprobante") return generarComprobante(pago);
   if (op.dataset.op === "eliminar") {
@@ -695,7 +706,7 @@ function generarComprobante(p){
   doc.setFontSize(12); doc.text("Comprobante de pago", 20, 32);
   doc.setFont(undefined, "normal");
   const filas = [
-    ["Nº de pago", "#" + p.id.slice(0, 8)],
+    ["Nº de pago", "#" + String(p.id).slice(0, 8)],
     ["Fecha", fechaCorta(p.fecha_pago)],
     ["Paciente", $("nm").textContent],
     ["Medio de pago", p.metodo_pago ?? "—"],
@@ -711,7 +722,7 @@ function generarComprobante(p){
     doc.setFont(undefined, "normal"); doc.text(String(v), 70, y);
     y += 10;
   });
-  doc.save(`comprobante_${p.id.slice(0, 8)}.pdf`);
+  doc.save(`comprobante_${String(p.id).slice(0, 8)}.pdf`);
 }
 
 {
@@ -892,7 +903,7 @@ async function cargarOdontograma(){
 async function iniciar(){
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) { location.href = "index.html"; return; }
-  uid = session.user.id;
+  uid = await usuarioActual();
   construirOdo();
   if (!pacienteId) return mostrar("Falta el paciente. Abra esta página desde la agenda.");
 
@@ -1009,7 +1020,7 @@ async function cargarDetalle(){
   const [{ data: det }, { data: pg }, { data: us }] = await Promise.all([
     supabase.from("presupuesto_detalles").select("*").eq("presupuesto_id", pres.id),
     supabase.from("pagos").select("*").eq("presupuesto_id", pres.id).order("fecha_pago", { ascending: false }),
-    pres.usuario_id ? supabase.from("usuarios").select("nombres, apellidos").eq("id", pres.usuario_id).maybeSingle()
+    pres.usuario_id ? supabase.from("usuarios").select("nombres, apellidos").eq("id2", pres.usuario_id).maybeSingle()
                     : Promise.resolve({ data: null })
   ]);
   detalles = det || [];
@@ -1048,7 +1059,7 @@ function render(){
 
   $("p_det").innerHTML = detalles.map(d => {
     const saldo = Number(d.subtotal) - (pagadoPor[d.id] || 0);
-    const marcada = selSaldo.has(d.id);
+    const marcada = selSaldo.has(String(d.id));
     return `<tr style="${marcada ? "background:#e0f2fe" : ""}">
       <td><span class="circ ${d.realizada ? "on" : ""}" data-real="${d.id}" data-val="${d.realizada ? 1 : 0}" title="Marcar como realizada"></span>${esc(d.descripcion)}</td>
       <td><span class="pz">${esc(d.pieza) || "—"}</span></td>
@@ -1113,7 +1124,7 @@ $("p_fPago").addEventListener("submit", async (e) => {
   if (!(monto > 0)) return mostrar("El monto debe ser mayor a 0.");
 
   // Prestaciones seleccionadas (realizadas), de menor saldo a mayor saldo
-  const elegidas = detalles.filter(d => selSaldo.has(d.id))
+  const elegidas = detalles.filter(d => selSaldo.has(String(d.id)))
     .map(d => ({ id: d.id, saldo: Number(d.subtotal) - (pagadoPor[d.id] || 0) }))
     .filter(x => x.saldo > 0)
     .sort((x, y) => x.saldo - y.saldo);
@@ -1123,7 +1134,7 @@ $("p_fPago").addEventListener("submit", async (e) => {
   const { data: pago, error: eP } = await supabase.from("pagos").insert({
     paciente_id: pacienteId, presupuesto_id: pres.id, monto,
     metodo_pago: $("p_metodo").value, referencia: $("p_ref").value || null,
-    estado: "confirmado", usuario_id: session?.user?.id ?? null
+    estado: "confirmado", usuario_id: await usuarioActual()
   }).select("id").single();
   if (eP) return mostrarError(eP);
 
@@ -1176,7 +1187,7 @@ $("btnNuevoTrat").onclick = async () => {
   const { data: { session } } = await supabase.auth.getSession();
   const vence = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
   const { data, error } = await supabase.from("presupuestos").insert({
-    numero: "PRE-" + Date.now(), paciente_id: pid, usuario_id: session?.user?.id ?? null,
+    numero: "PRE-" + Date.now(), paciente_id: pid, usuario_id: await usuarioActual(),
     fecha_vencimiento: vence, estado: "pendiente", subtotal: 0, descuento: 0, total: 0
   }).select("id").single();
   if (error) return mostrar("Error: " + error.message);
