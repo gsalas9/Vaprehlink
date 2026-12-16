@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cajas y recaudación</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;color:#1f2937;background:#f5f7fa}
+
+.wrap{display:flex;min-height:calc(100vh - 52px);background:#fff}
+.side{width:240px;background:#fff;border-right:1px solid #e5e7eb;padding:16px 8px;flex-shrink:0}
+.side-title{font-size:11px;color:#6b7280;letter-spacing:.5px;margin:14px 10px 6px;text-transform:uppercase;font-weight:600}
+.side-title:first-child{margin-top:0}
+
+.it{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:6px;cursor:pointer;font-size:13px;color:#1f2937;margin-bottom:2px}
+.it:hover{background:#f3f4f6}
+.it.on{background:#eef4ff;color:#1b8ccf;font-weight:600}
+.it.disabled{color:#9ca3af;cursor:not-allowed;opacity:.6}
+.it.disabled:hover{background:none}
+.it-ico{font-size:14px;width:18px;text-align:center}
+
+.badge{margin-left:auto;background:#e5e7eb;color:#6b7280;font-size:11px;padding:1px 7px;border-radius:10px;min-width:22px;text-align:center;font-weight:600}
+.it.on .badge{background:#1b8ccf;color:#fff}
+
+main{flex:1;padding:24px 32px;min-width:0;overflow:auto}
+
+.head{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+.head-ico{width:44px;height:44px;border-radius:50%;background:#e6f0ff;color:#1b8ccf;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.head h1{margin:0;font-size:22px;font-weight:600}
+.head p{margin:2px 0 0;font-size:13px;color:#6b7280}
+
+.filtros{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
+.input-wrap{position:relative;display:inline-block}
+.input-wrap .input-ico{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;opacity:.55;pointer-events:none}
+.input-wrap input{height:36px;border:1px solid #d1d5db;border-radius:6px;padding:0 10px 0 32px;font-size:13px;font-family:inherit;background:#fff;width:220px}
+.input-wrap input[type="date"]{width:170px;padding-left:32px}
+.filtros input:focus,.input-wrap input:focus{outline:none;border-color:#1b8ccf;box-shadow:0 0 0 3px #dbeafe}
+
+.buscar{position:relative;margin-bottom:16px}
+.buscar input{height:40px;width:100%;max-width:460px;border:1px solid #d1d5db;border-radius:6px;padding:0 12px 0 38px;font-size:13px;font-family:inherit;background:#fff}
+.buscar input:focus{outline:none;border-color:#1b8ccf;box-shadow:0 0 0 3px #dbeafe}
+.buscar::before{content:"🔍";position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:14px;opacity:.55;pointer-events:none}
+
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:12px 10px;border-bottom:1px solid #eef0f3;vertical-align:middle}
+th{color:#6b7280;font-size:12px;font-weight:500;border-bottom:1px solid #e5e7eb}
+td.num, th.num{text-align:right;font-variant-numeric:tabular-nums}
+tbody tr:hover{background:#fafbfc}
+
+.avatar{width:36px;height:36px;border-radius:50%;background:#e6f0ff;color:#1b8ccf;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;margin-right:10px;flex-shrink:0}
+.cajero{display:flex;align-items:center}
+.cajero-txt{display:flex;flex-direction:column;min-width:0}
+.cajero-nombre{font-weight:600;color:#1f2937}
+.cajero-id{font-size:12px;color:#6b7280}
+
+.acc{display:flex;gap:2px;justify-content:flex-end}
+.acc button{border:0;background:none;cursor:pointer;padding:6px 8px;border-radius:6px;font-size:16px;color:#6b7280;line-height:1}
+.acc button:hover{background:#f3f4f6;color:#1b8ccf}
+
+.vacio{text-align:center;padding:40px 20px;color:#6b7280;font-size:14px}
+
+.btn{height:36px;padding:0 16px;border:1px solid #d1d5db;background:#fff;border-radius:6px;cursor:pointer;font-size:13px;color:#1f2937;display:inline-flex;align-items:center;gap:6px;font-family:inherit;white-space:nowrap}
+.btn:hover{background:#f3f4f6}
+.btn.azul{background:#1b8ccf;color:#fff;border-color:#1b8ccf}
+.btn.azul:hover{background:#0d7ab8}
+.btn.rojo{background:#dc2626;color:#fff;border-color:#dc2626}
+.btn.rojo:hover{background:#b91c1c}
+.btn.verde{background:#16a34a;color:#fff;border-color:#16a34a}
+.btn.verde:hover{background:#15803d}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:200;display:flex;align-items:center;justify-content:center;padding:20px}
+.modal-overlay[hidden]{display:none}
+.modal{background:#fff;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.25);max-width:960px;width:100%;max-height:90vh;display:flex;flex-direction:column;overflow:hidden}
+.modal-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid #e5e7eb}
+.modal-head h3{margin:0;font-size:17px;font-weight:600}
+.modal-x{border:0;background:none;font-size:18px;cursor:pointer;color:#6b7280;padding:4px 8px;border-radius:6px;line-height:1}
+.modal-x:hover{background:#f3f4f6;color:#1f2937}
+.modal-body{padding:20px;overflow:auto;flex:1}
+.modal-foot{padding:14px 20px;border-top:1px solid #e5e7eb;display:flex;justify-content:flex-end;gap:10px}
+.resumen-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.resumen-card{background:#f9fafb;border-radius:8px;padding:12px}
+.resumen-card .lbl{font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:.4px}
+.resumen-card .val{font-size:16px;font-weight:700;margin-top:4px}
+
+.mi-box{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:20px;max-width:600px}
+.mi-box h3{margin:0 0 14px;font-size:15px;font-weight:600}
+.mi-field{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px dashed #e5e7eb;font-size:13px}
+.mi-field:last-of-type{border:0}
+.mi-field span:first-child{color:#6b7280}
+.mi-field b{font-weight:600}
+.mi-acc{margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.mi-abrir{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.mi-abrir label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:#374151}
+.mi-abrir input{width:160px;height:36px;border:1px solid #d1d5db;border-radius:6px;padding:0 10px;font-size:13px;font-family:inherit}
+#toast{position:fixed;bottom:24px;right:24px;background:#1f2937;color:#fff;padding:12px 18px;border-radius:8px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.2);z-index:400;opacity:0;transform:translateY(20px);transition:.25s;pointer-events:none}
+#toast.show{opacity:1;transform:translateY(0)}
+#toast.ok{background:#16a34a}
+#toast.err{background:#dc2626}
+@media (max-width:900px){
+  .side{width:60px;padding:12px 4px}
+  .side-title,.it span:not(.it-ico):not(.badge){display:none}
+  .it{justify-content:center;padding:10px 0}
+  .badge{position:absolute;transform:translate(14px,-10px);font-size:9px;min-width:16px;padding:0 4px}
+  .it{position:relative}
+  main{padding:16px}
+  .resumen-grid{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+
+<script type="module" src="./js/header.js"></script>
+
+<div class="wrap">
+  <aside class="side">
+    <div class="side-title">Cajas</div>
+    <div class="it" data-v="abiertas">
+      <span class="it-ico">📂</span><span>Cajas abiertas</span>
+      <span class="badge" id="badgeAbiertas">0</span>
+    </div>
+    <div class="it on" data-v="cerradas">
+      <span class="it-ico">🔒</span><span>Cajas cerradas</span>
+    </div>
+    <div class="it" data-v="recaudadas">
+      <span class="it-ico">✅</span><span>Cajas recaudadas</span>
+    </div>
+
+    <div class="side-title">Reportes</div>
+    <div class="it disabled"><span class="it-ico">📊</span><span>Resumen de recaudación</span></div>
+    <div class="it disabled"><span class="it-ico">📅</span><span>Pagos por periodo</span></div>
+    <div class="it disabled"><span class="it-ico">👤</span><span>Pagos por profesional</span></div>
+
+    <div class="side-title">Más</div>
+    <div class="it" data-v="mi">
+      <span class="it-ico">👤</span><span>Mi caja</span>
+    </div>
+  </aside>
+
+  <main>
+    <!-- Cajas abiertas -->
+    <section id="vAbiertas" hidden>
+      <div class="head">
+        <div class="head-ico">📂</div>
+        <div>
+          <h1>Cajas abiertas</h1>
+          <p>Cajas actualmente en uso por los cajeros.</p>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Cajero</th>
+            <th>Abierta</th>
+            <th class="num">Recaudado</th>
+            <th class="num">Fondo fijo</th>
+            <th class="num">Pagos</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="tbodyAbiertas"></tbody>
+      </table>
+      <div class="vacio" id="vacioAbiertas"></div>
+    </section>
+
+    <!-- Cajas cerradas -->
+    <section id="vCerradas">
+      <div class="head">
+        <div class="head-ico">🔒</div>
+        <div>
+          <h1>Cajas cerradas</h1>
+          <p>Historial de cierres de la sucursal, del más reciente al más antiguo.</p>
+        </div>
+      </div>
+      <div class="filtros">
+        <div class="input-wrap">
+          <span class="input-ico">👤</span>
+          <input type="text" id="fUsuario" placeholder="Buscar usuario">
+        </div>
+        <div class="input-wrap">
+          <span class="input-ico">📅</span>
+          <input type="date" id="fCierre">
+        </div>
+        <div class="input-wrap">
+          <span class="input-ico">📅</span>
+          <input type="date" id="fApertura">
+        </div>
+      </div>
+      <div class="buscar">
+        <input type="text" id="fBuscar" placeholder="Buscar en lo cargado por cajero o número">
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Cajero</th>
+            <th>Abierta</th>
+            <th>Cerrada</th>
+            <th class="num">Recaudado</th>
+            <th class="num">Fondo fijo</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="tbodyCerradas"></tbody>
+      </table>
+      <div class="vacio" id="vacioCerradas"></div>
+    </section>
+
+    <!-- Cajas recaudadas -->
+    <section id="vRecaudadas" hidden>
+      <div class="head">
+        <div class="head-ico">✅</div>
+        <div>
+          <h1>Cajas recaudadas</h1>
+          <p>Cajas finalizadas y confirmadas por administración.</p>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Cajero</th>
+            <th>Abierta</th>
+            <th>Cerrada</th>
+            <th>Recaudada</th>
+            <th class="num">Recaudado</th>
+            <th class="num">Fondo fijo</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="tbodyRecaudadas"></tbody>
+      </table>
+      <div class="vacio" id="vacioRecaudadas"></div>
+    </section>
+
+    <!-- Mi caja -->
+    <section id="vMi" hidden></section>
+  </main>
+</div>
+
+<!-- Modal de detalle -->
+<div class="modal-overlay" id="modalDetalle" hidden>
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modalTitulo">Detalle de caja</h3>
+      <button class="modal-x" id="modalX">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="resumen-grid" id="modalResumen"></div>
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Paciente</th>
+            <th>Método</th>
+            <th>Referencia</th>
+            <th class="num">Monto</th>
+          </tr>
+        </thead>
+        <tbody id="modalPagos"></tbody>
+      </table>
+    </div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script type="module">
+import { supabase } from "./js/supabase.js";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
+  (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const soles = (n) => "S/." + Number(n || 0).toLocaleString("es-PE",
+  { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fechaCorta = (iso) => iso
+  ? new Date(iso).toLocaleDateString("es-PE",
+      { timeZone: "America/Lima", day: "2-digit", month: "short", year: "numeric" })
+  : "—";
+const fechaInput = (iso) => iso
+  ? new Date(iso).toLocaleDateString("sv-SE", { timeZone: "America/Lima" })
+  : "";
+
+let uid = null;
+let usuarioActual = null;
+let esAdmin = false;
+let vista = "cerradas";
+let cajasData = [];
+
+function toast(msg, tipo = "") {
+  const el = $("toast");
+  el.textContent = msg;
+  el.className = "show " + tipo;
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.className = tipo, 2800);
+}
+
+// ---------- Init ----------
+async function init() {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) { location.href = "index.html"; return; }
+
+  const { data: user } = await supabase.from("usuarios")
+    .select("*").eq("id", session.user.id).maybeSingle();
+  usuarioActual = user;
+  uid = user?.id2 ?? null;
+  esAdmin = ["admin", "administrador"].includes(String(user?.rol ?? "").toLowerCase());
+
+  const qv = new URLSearchParams(location.search).get("v");
+  if (["abiertas", "cerradas", "recaudadas", "mi"].includes(qv)) vista = qv;
+
+  configurarNav();
+  await cargarCajas();
+  cambiarVista(vista);
+}
+
+function configurarNav() {
+  document.querySelectorAll(".side .it:not(.disabled)").forEach((it) => {
+    it.onclick = () => { if (it.dataset.v) cambiarVista(it.dataset.v); };
+  });
+}
+
+function cambiarVista(v) {
+  vista = v;
+  document.querySelectorAll(".side .it").forEach((it) => {
+    it.classList.toggle("on", it.dataset.v === v);
+  });
+  $("vAbiertas").hidden = v !== "abiertas";
+  $("vCerradas").hidden = v !== "cerradas";
+  $("vRecaudadas").hidden = v !== "recaudadas";
+  $("vMi").hidden = v !== "mi";
+
+  if (v === "mi") renderMiCaja();
+  else if (v === "abiertas") renderAbiertas();
+  else if (v === "cerradas") renderCerradas();
+  else if (v === "recaudadas") renderRecaudadas();
+}
+
+// ---------- Datos ----------
+async function cargarCajas() {
+  const [{ data: cajas, error }, { data: usuarios }] = await Promise.all([
+    supabase.from("v_caja_totales").select("*"),
+    supabase.from("usuarios").select("id2, nombres, apellidos, rol")
+  ]);
+  if (error) return toast("Error: " + error.message, "err");
+
+  const uMap = new Map((usuarios || []).map((u) => [u.id2, u]));
+  cajasData = (cajas || []).map((c) => ({
+    ...c,
+    usuario: uMap.get(c.usuario_id) || null
+  }));
+  actualizarBadge();
+}
+
+function actualizarBadge() {
+  const n = cajasData.filter((c) => c.estado === "abierta").length;
+  const el = $("badgeAbiertas");
+  el.textContent = n;
+  el.style.display = n ? "" : "none";
+}
+
+function cajeroHtml(c) {
+  const nombre = c.usuario ? `${c.usuario.nombres} ${c.usuario.apellidos}` : "Usuario";
+  const inicial = (c.usuario?.nombres || "?")[0].toUpperCase();
+  return `<div class="cajero">
+    <div class="avatar">${inicial}</div>
+    <div class="cajero-txt">
+      <span class="cajero-nombre">${esc(nombre)}</span>
+      <span class="cajero-id">Caja #${c.caja_id}</span>
+    </div>
+  </div>`;
+}
+
+// ---------- Vistas ----------
+function renderAbiertas() {
+  const lista = cajasData.filter((c) => c.estado === "abierta")
+    .sort((a, b) => new Date(b.fecha_apertura) - new Date(a.fecha_apertura));
+
+  $("tbodyAbiertas").innerHTML = lista.map((c) => `
+    <tr>
+      <td>${cajeroHtml(c)}</td>
+      <td>${fechaCorta(c.fecha_apertura)}</td>
+      <td class="num">${soles(c.total_recaudado)}</td>
+      <td class="num">${soles(c.monto_inicial)}</td>
+      <td class="num">${c.num_pagos_confirmados}</td>
+      <td class="acc">
+        <button title="Ver detalle" data-ver="${c.caja_id}">👁</button>
+        ${c.usuario_id === uid
+          ? `<button title="Cerrar caja" data-cerrar="${c.caja_id}">🔒</button>` : ""}
+      </td>
+    </tr>
+  `).join("");
+
+  $("vacioAbiertas").textContent = lista.length ? "" : "No hay cajas abiertas.";
+  $("vacioAbiertas").style.display = lista.length ? "none" : "";
+}
+
+function renderCerradas() {
+  let lista = cajasData.filter((c) => c.estado === "cerrada")
+    .sort((a, b) => new Date(b.fecha_cierre) - new Date(a.fecha_cierre));
+
+  const q = $("fUsuario").value.trim().toLowerCase();
+  const fCierre = $("fCierre").value;
+  const fApertura = $("fApertura").value;
+  const q2 = $("fBuscar").value.trim().toLowerCase();
+
+  lista = lista.filter((c) => {
+    if (q) {
+      const t = `${c.usuario?.nombres ?? ""} ${c.usuario?.apellidos ?? ""}`.toLowerCase();
+      if (!t.includes(q)) return false;
+    }
+    if (fCierre && fechaInput(c.fecha_cierre) !== fCierre) return false;
+    if (fApertura && fechaInput(c.fecha_apertura) !== fApertura) return false;
+    if (q2) {
+      const t = `${c.usuario?.nombres ?? ""} ${c.usuario?.apellidos ?? ""} ${c.caja_id}`.toLowerCase();
+      if (!t.includes(q2)) return false;
+    }
+    return true;
+  });
+
+  $("tbodyCerradas").innerHTML = lista.map((c) => `
+    <tr>
+      <td>${cajeroHtml(c)}</td>
+      <td>${fechaCorta(c.fecha_apertura)}</td>
+      <td>${fechaCorta(c.fecha_cierre)}</td>
+      <td class="num">${soles(c.total_recaudado)}</td>
+      <td class="num">${soles(c.monto_inicial)}</td>
+      <td class="acc">
+        <button title="Ver detalle" data-ver="${c.caja_id}">👁</button>
+        <button title="Imprimir" data-print="${c.caja_id}">🖨</button>
+        ${esAdmin
+          ? `<button title="Marcar como recaudada" data-recaudar="${c.caja_id}">✅</button>` : ""}
+      </td>
+    </tr>
+  `).join("");
+
+  $("vacioCerradas").textContent = lista.length
+    ? "" : "No hay cajas cerradas con estos filtros.";
+  $("vacioCerradas").style.display = lista.length ? "none" : "";
+}
+
+function renderRecaudadas() {
+  const lista = cajasData.filter((c) => c.estado === "recaudada")
+    .sort((a, b) => new Date(b.fecha_recaudacion) - new Date(a.fecha_recaudacion));
+
+  $("tbodyRecaudadas").innerHTML = lista.map((c) => `
+    <tr>
+      <td>${cajeroHtml(c)}</td>
+      <td>${fechaCorta(c.fecha_apertura)}</td>
+      <td>${fechaCorta(c.fecha_cierre)}</td>
+      <td>${fechaCorta(c.fecha_recaudacion)}</td>
+      <td class="num">${soles(c.total_recaudado)}</td>
+      <td class="num">${soles(c.monto_inicial)}</td>
+      <td class="acc">
+        <button title="Ver detalle" data-ver="${c.caja_id}">👁</button>
+        <button title="Imprimir" data-print="${c.caja_id}">🖨</button>
+      </td>
+    </tr>
+  `).join("");
+
+  $("vacioRecaudadas").textContent = lista.length ? "" : "No hay cajas recaudadas.";
+  $("vacioRecaudadas").style.display = lista.length ? "none" : "";
+}
+
+function renderMiCaja() {
+  const miCaja = cajasData.find((c) => c.usuario_id === uid && c.estado === "abierta");
+  const cont = $("vMi");
+
+  if (miCaja) {
+    cont.innerHTML = `
+      <div class="head">
+        <div class="head-ico">🔒</div>
+        <div>
+          <h1>Mi caja</h1>
+          <p>Caja #${miCaja.caja_id} · abierta ${fechaCorta(miCaja.fecha_apertura)}</p>
+        </div>
+      </div>
+      <div class="mi-box">
+        <h3>Caja abierta</h3>
+        <div class="mi-field"><span>Fondo fijo</span><b>${soles(miCaja.monto_inicial)}</b></div>
+        <div class="mi-field"><span>Recaudado hasta ahora</span><b>${soles(miCaja.total_recaudado)}</b></div>
+        <div class="mi-field"><span>Total esperado al cierre</span>
+          <b>${soles(Number(miCaja.monto_inicial) + Number(miCaja.total_recaudado))}</b></div>
+        <div class="mi-field"><span>Pagos confirmados</span><b>${miCaja.num_pagos_confirmados}</b></div>
+        <div class="mi-acc">
+          <button class="btn azul" data-ver="${miCaja.caja_id}">Ver detalle</button>
+          <button class="btn rojo" id="btnCerrarMi">Cerrar caja</button>
+        </div>
+      </div>`;
+    $("btnCerrarMi").onclick = () => cerrarCaja(miCaja.caja_id);
+  } else {
+    cont.innerHTML = `
+      <div class="head">
+        <div class="head-ico">🔓</div>
+        <div>
+          <h1>Mi caja</h1>
+          <p>No tienes una caja abierta.</p>
+        </div>
+      </div>
+      <div class="mi-box">
+        <h3>Abrir nueva caja</h3>
+        <p style="font-size:13px;color:#6b7280;margin:0 0 14px">
+          Ingresa el monto inicial (fondo de cambio) y abre tu caja para
+          comenzar a registrar pagos.
+        </p>
+        <div class="mi-abrir">
+          <label>Fondo inicial (S/.)
+            <input id="montoInicial" type="number" step="0.01" min="0" value="0">
+          </label>
+          <button class="btn azul" id="btnAbrirMi">Abrir caja</button>
+        </div>
+      </div>`;
+    $("btnAbrirMi").onclick = () =>
+      abrirCaja(Number($("montoInicial").value) || 0);
+  }
+}
+
+// ---------- Acciones ----------
+async function abrirCaja(montoInicial) {
+  const { error } = await supabase.rpc("abrir_caja",
+    { p_monto_inicial: montoInicial });
+  if (error) return toast("Error: " + error.message, "err");
+  toast("Caja abierta.", "ok");
+  await cargarCajas();
+  renderMiCaja();
+}
+
+async function cerrarCaja(cajaId) {
+  if (!confirm("¿Cerrar la caja? No podrás registrar nuevos pagos hasta abrir otra.")) return;
+  const obs = prompt("Observaciones de cierre (opcional):") || null;
+  const { error } = await supabase.rpc("cerrar_caja",
+    { p_caja_id: cajaId, p_observaciones: obs });
+  if (error) return toast("Error: " + error.message, "err");
+  toast("Caja cerrada.", "ok");
+  await cargarCajas();
+  cambiarVista(vista);
+}
+
+async function recaudarCaja(cajaId) {
+  if (!confirm("¿Marcar esta caja como recaudada? Esta acción la finaliza.")) return;
+  const { error } = await supabase.rpc("recaudar_caja",
+    { p_caja_id: cajaId });
+  if (error) return toast("Error: " + error.message, "err");
+  toast("Caja marcada como recaudada.", "ok");
+  await cargarCajas();
+  cambiarVista(vista);
+}
+
+// ---------- Modal detalle ----------
+let cajaActualModal = null;
+
+async function verDetalle(cajaId) {
+  const caja = cajasData.find((c) => c.caja_id === cajaId);
+  if (!caja) return;
+  cajaActualModal = caja;
+
+  const { data: pagos } = await supabase.from("pagos")
+    .select("id, fecha_pago, monto, metodo_pago, referencia, estado, pacientes(nombres, apellidos)")
+    .eq("caja_id", cajaId)
+    .order("fecha_pago", { ascending: false });
+
+  $("modalTitulo").textContent =
+    `Caja #${cajaId} · ${caja.usuario?.nombres ?? ""} ${caja.usuario?.apellidos ?? ""}`;
+
+  $("modalResumen").innerHTML = `
+    <div class="resumen-card">
+      <div class="lbl">Estado</div>
+      <div class="val">${esc(caja.estado)}</div>
+    </div>
+    <div class="resumen-card">
+      <div class="lbl">Recaudado</div>
+      <div class="val">${soles(caja.total_recaudado)}</div>
+    </div>
+    <div class="resumen-card">
+      <div class="lbl">Fondo fijo</div>
+      <div class="val">${soles(caja.monto_inicial)}</div>
+    </div>
+    <div class="resumen-card">
+      <div class="lbl">Pagos</div>
+      <div class="val">${caja.num_pagos_confirmados}</div>
+    </div>`;
+
+  $("modalPagos").innerHTML = (pagos || []).map((p) => `
+    <tr>
+      <td>${fechaCorta(p.fecha_pago)}</td>
+      <td>${esc(p.pacientes ? `${p.pacientes.nombres} ${p.pacientes.apellidos}` : "—")}</td>
+      <td>${esc(p.metodo_pago ?? "—")}</td>
+      <td>${esc(p.referencia ?? "—")}</td>
+      <td class="num">${soles(p.monto)}</td>
+    </tr>
+  `).join("") || `<tr><td colspan="5" style="text-align:center;color:#6b7280;padding:24px">Sin pagos registrados.</td></tr>`;
+
+  const foot = $("modalFoot");
+  foot.innerHTML = `<button class="btn" id="modalCerrar">Cerrar</button>`;
+  if (esAdmin && caja.estado === "cerrada") {
+    foot.innerHTML += `<button class="btn verde" id="modalRecaudar">Marcar como recaudada</button>`;
+  }
+  $("modalCerrar").onclick = cerrarModal;
+  const btnR = $("modalRecaudar");
+  if (btnR) btnR.onclick = async () => {
+    await recaudarCaja(cajaId);
+    cerrarModal();
+  };
+
+  $("modalDetalle").hidden = false;
+}
+
+function cerrarModal() {
+  $("modalDetalle").hidden = true;
+  cajaActualModal = null;
+}
+
+// ---------- PDF ----------
+function imprimirCaja(cajaId) {
+  const caja = cajasData.find((c) => c.caja_id === cajaId);
+  if (!caja) return;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+
+  const nombre = caja.usuario
+    ? `${caja.usuario.nombres} ${caja.usuario.apellidos}` : "—";
+
+  doc.setFontSize(16); doc.setFont(undefined, "bold");
+  doc.text("Clínica Vapreh", 20, 22);
+  doc.setFontSize(12); doc.text("Reporte de caja", 20, 32);
+  doc.setFont(undefined, "normal");
+
+  const filas = [
+    ["Nº de caja", "#" + caja.caja_id],
+    ["Cajero", nombre],
+    ["Estado", caja.estado],
+    ["Abierta", fechaCorta(caja.fecha_apertura)],
+    ["Cerrada", fechaCorta(caja.fecha_cierre)],
+    ["Fondo fijo", soles(caja.monto_inicial)],
+    ["Recaudado", soles(caja.total_recaudado)],
+    ["Total esperado", soles(Number(caja.monto_inicial) + Number(caja.total_recaudado))],
+    ["Pagos confirmados", String(caja.num_pagos_confirmados)]
+  ];
+  let y = 50;
+  filas.forEach(([k, v]) => {
+    doc.setFont(undefined, "bold"); doc.text(k + ":", 20, y);
+    doc.setFont(undefined, "normal"); doc.text(String(v), 80, y);
+    y += 10;
+  });
+  doc.save(`caja_${cajaId}.pdf`);
+}
+
+// ---------- Eventos ----------
+document.addEventListener("click", async (e) => {
+  const ver = e.target.closest("[data-ver]");
+  if (ver) return verDetalle(Number(ver.dataset.ver));
+
+  const cerrar = e.target.closest("[data-cerrar]");
+  if (cerrar) return cerrarCaja(Number(cerrar.dataset.cerrar));
+
+  const rec = e.target.closest("[data-recaudar]");
+  if (rec) return recaudarCaja(Number(rec.dataset.recaudar));
+
+  const pr = e.target.closest("[data-print]");
+  if (pr) return imprimirCaja(Number(pr.dataset.print));
+});
+
+$("modalX").onclick = cerrarModal;
+$("modalDetalle").addEventListener("click", (e) => {
+  if (e.target.id === "modalDetalle") cerrarModal();
+});
+
+["fUsuario", "fCierre", "fApertura", "fBuscar"].forEach((id) => {
+  const el = $(id);
+  el.oninput = renderCerradas;
+  el.onchange = renderCerradas;
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("modalDetalle").hidden) cerrarModal();
+});
+
+init();
+</script>
+</body>
+</html>
