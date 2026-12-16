@@ -75,7 +75,7 @@ cont.innerHTML = `
   <div class="hdr-logo">${ICONO_DIENTE("#fff")}</div>
   <a href="${raiz}agenda.html" class="hdr-item ${actual === "agenda.html" ? "on" : ""}">Agenda</a>
   <a href="${raiz}pacientes.html" class="hdr-item ${actual === "pacientes.html" ? "on" : ""}">Pacientes</a>
-  <span class="hdr-item">Cajas y recaudación ▾</span>
+  <a href="${raiz}cajas.html" class="hdr-item ${actual === "cajas.html" ? "on" : ""}">Cajas y recaudación</a>
   <div class="dd ${enAdministracion ? "on" : ""}">
     <span class="hdr-item">Administración ▾</span>
     <div class="dd-menu">${ADMIN.map(([f, t]) => enlace("admin/" + f, t)).join("")}</div>
