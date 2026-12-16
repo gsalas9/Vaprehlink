@@ -45,14 +45,14 @@ main{flex:1;padding:24px 32px;min-width:0;overflow:auto}
 
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{text-align:left;padding:12px 10px;border-bottom:1px solid #eef0f3;vertical-align:middle}
-th{color:#6b7280;font-size:12px;font-weight:500;border-bottom:1px solid #e5e7eb}
-td.num, th.num{text-align:right;font-variant-numeric:tabular-nums}
+th{color:#6b7280;font-size:12px;font-weight:500;border-bottom:1px solid #e5e7eb;white-space:nowrap}
+td.num, th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 tbody tr:hover{background:#fafbfc}
 
 .avatar{width:36px;height:36px;border-radius:50%;background:#e6f0ff;color:#1b8ccf;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;margin-right:10px;flex-shrink:0}
 .cajero{display:flex;align-items:center}
 .cajero-txt{display:flex;flex-direction:column;min-width:0}
-.cajero-nombre{font-weight:600;color:#1f2937}
+.cajero-nombre{font-weight:600;color:#1f2937;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
 .cajero-id{font-size:12px;color:#6b7280}
 
 .acc{display:flex;gap:2px;justify-content:flex-end}
@@ -102,11 +102,12 @@ tbody tr:hover{background:#fafbfc}
 @media (max-width:900px){
   .side{width:60px;padding:12px 4px}
   .side-title,.it span:not(.it-ico):not(.badge){display:none}
-  .it{justify-content:center;padding:10px 0}
+  .it{justify-content:center;padding:10px 0;position:relative}
   .badge{position:absolute;transform:translate(14px,-10px);font-size:9px;min-width:16px;padding:0 4px}
-  .it{position:relative}
   main{padding:16px}
   .resumen-grid{grid-template-columns:repeat(2,1fr)}
+  table{font-size:12px}
+  th,td{padding:9px 6px}
 }
 </style>
 </head>
@@ -140,23 +141,27 @@ tbody tr:hover{background:#fafbfc}
   </aside>
 
   <main>
-    <!-- Cajas abiertas -->
+    <!-- Cajas abiertas: por método de pago -->
     <section id="vAbiertas" hidden>
       <div class="head">
         <div class="head-ico">📂</div>
         <div>
           <h1>Cajas abiertas</h1>
-          <p>Cajas actualmente en uso por los cajeros.</p>
+          <p>Cajas actualmente en uso. Montos cobrados por método de pago.</p>
         </div>
       </div>
       <table>
         <thead>
-          <tr>
-            <th>Cajero</th>
+          <tr id="headAbiertas">
+            <th>Usuario</th>
             <th>Abierta</th>
-            <th class="num">Recaudado</th>
-            <th class="num">Fondo fijo</th>
-            <th class="num">Pagos</th>
+            <th class="num">Efectivo</th>
+            <th class="num">Tarjeta</th>
+            <th class="num">Transfer.</th>
+            <th class="num">Yape</th>
+            <th class="num">Plin</th>
+            <th class="num">Otros</th>
+            <th class="num">Total</th>
             <th></th>
           </tr>
         </thead>
@@ -194,7 +199,7 @@ tbody tr:hover{background:#fafbfc}
       <table>
         <thead>
           <tr>
-            <th>Cajero</th>
+            <th>Usuario</th>
             <th>Abierta</th>
             <th>Cerrada</th>
             <th class="num">Recaudado</th>
@@ -219,7 +224,7 @@ tbody tr:hover{background:#fafbfc}
       <table>
         <thead>
           <tr>
-            <th>Cajero</th>
+            <th>Usuario</th>
             <th>Abierta</th>
             <th>Cerrada</th>
             <th>Recaudada</th>
@@ -282,12 +287,43 @@ const fechaInput = (iso) => iso
   ? new Date(iso).toLocaleDateString("sv-SE", { timeZone: "America/Lima" })
   : "";
 
+// Métodos de pago reconocidos (en minúsculas) para agrupar en cajas abiertas
+const METODOS = [
+  ["efectivo", "Efectivo"],
+  ["tarjeta", "Tarjeta"],
+  ["transferencia", "Transfer."],
+  ["yape", "Yape"],
+  ["plin", "Plin"]
+];
+// Cualquier otro método cae en "otros"
+
 let uid = null;
 let usuarioActual = null;
 let esAdmin = false;
 let vista = "cerradas";
 let cajasData = [];
+let pagosPorCaja = {}; // caja_id -> array de { metodo_pago, monto }
 
+// ---------- Helpers de usuario ----------
+function nombreUsuario(u) {
+  if (!u) return "Usuario";
+  const n = `${u.nombres ?? ""} ${u.apellidos ?? ""}`.trim();
+  return n || u.email || `Usuario #${u.id2}`;
+}
+
+function cajeroHtml(c) {
+  const nombre = nombreUsuario(c.usuario);
+  const inicial = (c.usuario?.nombres || nombre || "?")[0].toUpperCase();
+  return `<div class="cajero">
+    <div class="avatar">${esc(inicial)}</div>
+    <div class="cajero-txt">
+      <span class="cajero-nombre" title="${esc(nombre)}">${esc(nombre)}</span>
+      <span class="cajero-id">Caja #${c.caja_id}</span>
+    </div>
+  </div>`;
+}
+
+// ---------- Toast ----------
 function toast(msg, tipo = "") {
   const el = $("toast");
   el.textContent = msg;
@@ -337,11 +373,11 @@ function cambiarVista(v) {
   else if (v === "recaudadas") renderRecaudadas();
 }
 
-// ---------- Datos ----------
+// ---------- Carga de datos ----------
 async function cargarCajas() {
   const [{ data: cajas, error }, { data: usuarios }] = await Promise.all([
     supabase.from("v_caja_totales").select("*"),
-    supabase.from("usuarios").select("id2, nombres, apellidos, rol")
+    supabase.from("usuarios").select("id2, nombres, apellidos, email, rol")
   ]);
   if (error) return toast("Error: " + error.message, "err");
 
@@ -350,6 +386,20 @@ async function cargarCajas() {
     ...c,
     usuario: uMap.get(c.usuario_id) || null
   }));
+
+  // Pagos agrupados por caja (para cajas abiertas)
+  pagosPorCaja = {};
+  const abiertasIds = cajasData.filter((c) => c.estado === "abierta").map((c) => c.caja_id);
+  if (abiertasIds.length) {
+    const { data: pagos } = await supabase.from("pagos")
+      .select("caja_id, metodo_pago, monto, estado")
+      .in("caja_id", abiertasIds)
+      .eq("estado", "confirmado");
+    (pagos || []).forEach((p) => {
+      (pagosPorCaja[p.caja_id] ??= []).push(p);
+    });
+  }
+
   actualizarBadge();
 }
 
@@ -360,16 +410,19 @@ function actualizarBadge() {
   el.style.display = n ? "" : "none";
 }
 
-function cajeroHtml(c) {
-  const nombre = c.usuario ? `${c.usuario.nombres} ${c.usuario.apellidos}` : "Usuario";
-  const inicial = (c.usuario?.nombres || "?")[0].toUpperCase();
-  return `<div class="cajero">
-    <div class="avatar">${inicial}</div>
-    <div class="cajero-txt">
-      <span class="cajero-nombre">${esc(nombre)}</span>
-      <span class="cajero-id">Caja #${c.caja_id}</span>
-    </div>
-  </div>`;
+// Devuelve { efectivo, tarjeta, transferencia, yape, plin, otros, total }
+function totalesPorMetodo(cajaId) {
+  const t = { efectivo: 0, tarjeta: 0, transferencia: 0, yape: 0, plin: 0, otros: 0, total: 0 };
+  const pagos = pagosPorCaja[cajaId] || [];
+  pagos.forEach((p) => {
+    const m = Number(p.monto) || 0;
+    const key = String(p.metodo_pago ?? "").trim().toLowerCase();
+    const conocida = METODOS.find(([k]) => key === k);
+    if (conocida) t[conocida[0]] += m;
+    else t.otros += m;
+    t.total += m;
+  });
+  return t;
 }
 
 // ---------- Vistas ----------
@@ -377,20 +430,26 @@ function renderAbiertas() {
   const lista = cajasData.filter((c) => c.estado === "abierta")
     .sort((a, b) => new Date(b.fecha_apertura) - new Date(a.fecha_apertura));
 
-  $("tbodyAbiertas").innerHTML = lista.map((c) => `
+  $("tbodyAbiertas").innerHTML = lista.map((c) => {
+    const t = totalesPorMetodo(c.caja_id);
+    return `
     <tr>
       <td>${cajeroHtml(c)}</td>
       <td>${fechaCorta(c.fecha_apertura)}</td>
-      <td class="num">${soles(c.total_recaudado)}</td>
-      <td class="num">${soles(c.monto_inicial)}</td>
-      <td class="num">${c.num_pagos_confirmados}</td>
+      <td class="num">${soles(t.efectivo)}</td>
+      <td class="num">${soles(t.tarjeta)}</td>
+      <td class="num">${soles(t.transferencia)}</td>
+      <td class="num">${soles(t.yape)}</td>
+      <td class="num">${soles(t.plin)}</td>
+      <td class="num">${soles(t.otros)}</td>
+      <td class="num"><b>${soles(t.total)}</b></td>
       <td class="acc">
         <button title="Ver detalle" data-ver="${c.caja_id}">👁</button>
         ${c.usuario_id === uid
           ? `<button title="Cerrar caja" data-cerrar="${c.caja_id}">🔒</button>` : ""}
       </td>
-    </tr>
-  `).join("");
+    </tr>`;
+  }).join("");
 
   $("vacioAbiertas").textContent = lista.length ? "" : "No hay cajas abiertas.";
   $("vacioAbiertas").style.display = lista.length ? "none" : "";
@@ -407,13 +466,13 @@ function renderCerradas() {
 
   lista = lista.filter((c) => {
     if (q) {
-      const t = `${c.usuario?.nombres ?? ""} ${c.usuario?.apellidos ?? ""}`.toLowerCase();
+      const t = nombreUsuario(c.usuario).toLowerCase();
       if (!t.includes(q)) return false;
     }
     if (fCierre && fechaInput(c.fecha_cierre) !== fCierre) return false;
     if (fApertura && fechaInput(c.fecha_apertura) !== fApertura) return false;
     if (q2) {
-      const t = `${c.usuario?.nombres ?? ""} ${c.usuario?.apellidos ?? ""} ${c.caja_id}`.toLowerCase();
+      const t = `${nombreUsuario(c.usuario)} ${c.caja_id}`.toLowerCase();
       if (!t.includes(q2)) return false;
     }
     return true;
@@ -561,7 +620,7 @@ async function verDetalle(cajaId) {
     .order("fecha_pago", { ascending: false });
 
   $("modalTitulo").textContent =
-    `Caja #${cajaId} · ${caja.usuario?.nombres ?? ""} ${caja.usuario?.apellidos ?? ""}`;
+    `Caja #${cajaId} · ${nombreUsuario(caja.usuario)}`;
 
   $("modalResumen").innerHTML = `
     <div class="resumen-card">
@@ -618,8 +677,7 @@ function imprimirCaja(cajaId) {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF();
 
-  const nombre = caja.usuario
-    ? `${caja.usuario.nombres} ${caja.usuario.apellidos}` : "—";
+  const nombre = nombreUsuario(caja.usuario);
 
   doc.setFontSize(16); doc.setFont(undefined, "bold");
   doc.text("Clínica Vapreh", 20, 22);
@@ -628,7 +686,7 @@ function imprimirCaja(cajaId) {
 
   const filas = [
     ["Nº de caja", "#" + caja.caja_id],
-    ["Cajero", nombre],
+    ["Usuario", nombre],
     ["Estado", caja.estado],
     ["Abierta", fechaCorta(caja.fecha_apertura)],
     ["Cerrada", fechaCorta(caja.fecha_cierre)],
