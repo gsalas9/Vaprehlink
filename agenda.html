@@ -116,6 +116,25 @@ select{width:100%;height:34px;border:1px solid #d1d5db;border-radius:6px;padding
 .h-top{top:0}
 .h-top,.h-bot{touch-action:none}
 .h-bot{bottom:0}
+
+/* ---- Nuevo paciente: formulario ordenado ---- */
+.fsec{font-size:11px;font-weight:600;color:#1b8ccf;text-transform:uppercase;letter-spacing:.4px;margin:16px 0 10px;padding-bottom:6px;border-bottom:1px solid #e5e7eb}
+.fsec:first-child{margin-top:4px}
+.grid-np{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px;align-items:start}
+#panelNuevo label{margin-top:0;min-width:0}
+#panelNuevo input,#panelNuevo select{width:100%;min-width:0}
+#panelNuevo .doc-row{display:flex;gap:6px}
+#panelNuevo .doc-row select{width:96px;flex:0 0 96px}
+#panelNuevo .doc-row input{flex:1;min-width:0}
+.ms-field{grid-column:span 2;display:flex;flex-direction:column;gap:4px;font-size:12px;color:#374151;min-width:0}
+.ms-wrap{position:relative}
+.ms-btn{width:100%;height:34px;border:1px solid #d1d5db;border-radius:6px;padding:0 10px;background:#fff;text-align:left;font-size:13px;font-family:inherit;color:#1f2937;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ms-panel{position:absolute;top:100%;left:0;right:0;z-index:20;margin-top:4px;max-height:260px;overflow-y:auto;background:#fff;border:1px solid #d1d5db;border-radius:6px;box-shadow:0 6px 16px rgba(0,0,0,.12);padding:6px}
+.ms-panel[hidden]{display:none}
+#panelNuevo .ms-panel label{flex-direction:row;align-items:center;gap:8px;padding:6px 4px;font-size:13px;color:#1f2937;cursor:pointer;margin-top:0}
+#panelNuevo .ms-panel input[type="checkbox"]{width:auto;height:auto;margin:0}
+@media (max-width:640px){.grid-np{grid-template-columns:1fr 1fr}.ms-field{grid-column:1/-1}}
+@media (max-width:440px){.grid-np{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -229,36 +248,56 @@ select{width:100%;height:34px;border:1px solid #d1d5db;border-radius:6px;padding
       </div>
 
       <div id="panelNuevo" style="display:none">
-        <div class="grid3">
+        <div class="fsec">Datos requeridos</div>
+        <div class="grid-np">
           <label>Nombre legal *<input id="nNombres"></label>
           <label>Apellidos *<input id="nApellidos"></label>
-          <label>Documento *<div class="doc-row"><select id="nTipo"><option>DNI</option><option>CE</option><option>Pasaporte</option></select><input id="nDoc"></div></label>
-        </div>
-        <div class="grid3">
+          <label>Documento *
+            <div class="doc-row"><select id="nTipo"><option>DNI</option><option>CE</option><option>Pasaporte</option></select><input id="nDoc" inputmode="numeric"></div></label>
           <label>Fecha de nacimiento *<input type="date" id="nNac"></label>
           <label>Sexo *<select id="nSexo"><option value="">Seleccionar</option><option value="M">Masculino</option><option value="F">Femenino</option></select></label>
-          <label>E-mail<input type="email" id="nEmail"></label>
-        </div>
-        <div class="grid2">
-          <label>Teléfono móvil *<input id="nCel"></label>
+          <label>Teléfono móvil *<input id="nCel" inputmode="numeric" maxlength="9" placeholder="9 dígitos"></label>
           <label>Distrito *<select id="nDir">
             <option value="">Seleccionar</option>
-            <option>Arequipa (Cercado)</option>
-            <option>Cayma</option>
-            <option>Characato</option>
-            <option>Hunter</option>
-            <option>J. L. B. y Rivero</option>
-            <option>Mariano Melgar</option>
-            <option>Paucarpata</option>
-            <option>Sabandía</option>
-            <option>Sachaca</option>
-            <option>Socabaya</option>
-            <option>Tiabaya</option>
-            <option>Yanahuara</option>
-            <option>Otro distrito</option>
-            <option>Otra ciudad</option>
-            <option>Extranjero</option>
+            <option>Arequipa (Cercado)</option><option>Cayma</option><option>Characato</option><option>Hunter</option>
+            <option>J. L. B. y Rivero</option><option>Mariano Melgar</option><option>Paucarpata</option><option>Sabandía</option>
+            <option>Sachaca</option><option>Socabaya</option><option>Tiabaya</option><option>Yanahuara</option>
+            <option>Otro distrito</option><option>Otra ciudad</option><option>Extranjero</option>
           </select></label>
+        </div>
+
+        <div class="fsec">Datos opcionales</div>
+        <div class="grid-np">
+          <label>E-mail<input type="email" id="nEmail"></label>
+          <div class="ms-field">
+            <span>Alertas médicas</span>
+            <div class="ms-wrap" id="alertasMedicas">
+              <button type="button" class="ms-btn" id="alertasBtn">Seleccione</button>
+              <div class="ms-panel" id="alertasPanel" hidden>
+          <label><input type="checkbox" value="Sin alergias"> Sin alergias</label>
+          <label><input type="checkbox" value="Alérgico a Ambroxol"> Alérgico a Ambroxol</label>
+          <label><input type="checkbox" value="Alérgico a Amoxicilina"> Alérgico a Amoxicilina</label>
+          <label><input type="checkbox" value="Alérgico a Dextrometorfano"> Alérgico a Dextrometorfano</label>
+          <label><input type="checkbox" value="Alérgico a Diclofenaco"> Alérgico a Diclofenaco</label>
+          <label><input type="checkbox" value="Alérgico a Ibuprofeno"> Alérgico a Ibuprofeno</label>
+          <label><input type="checkbox" value="Alérgico a Keterolaco"> Alérgico a Keterolaco</label>
+          <label><input type="checkbox" value="Alérgico a la Penicilina"> Alérgico a la Penicilina</label>
+          <label><input type="checkbox" value="Alérgico a Naproxeno"> Alérgico a Naproxeno</label>
+          <label><input type="checkbox" value="Alérgico a Orfenadrina"> Alérgico a Orfenadrina</label>
+          <label><input type="checkbox" value="Alérgico a otros medicamentos"> Alérgico a otros medicamentos</label>
+          <label><input type="checkbox" value="Alérgico al tramadol"> Alérgico al tramadol</label>
+          <label><input type="checkbox" value="ARRITMIAS"> ARRITMIAS</label>
+          <label><input type="checkbox" value="ASMA"> ASMA</label>
+          <label><input type="checkbox" value="COAGULACION LENTA"> COAGULACION LENTA</label>
+          <label><input type="checkbox" value="DIABETES"> DIABETES</label>
+          <label><input type="checkbox" value="Fumador"> Fumador</label>
+          <label><input type="checkbox" value="HIPERTENSION"> HIPERTENSION</label>
+          <label><input type="checkbox" value="HIPOTIROIDISMO"> HIPOTIROIDISMO</label>
+          <label><input type="checkbox" value="OSTEOPOROSIS"> OSTEOPOROSIS</label>
+          <label><input type="checkbox" value="PACIENTE CON TRANSTORNO DE ANSIEDAD"> PACIENTE CON TRANSTORNO DE ANSIEDAD</label>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -841,7 +880,7 @@ $("btnAgendar").onclick = () => {
     [...$("profesional").options].filter(o => o.value).map(o => o.outerHTML).join("");
   $("fOdo").value = ""; $("fDur").value = "30"; $("fMotivo").value = "";
   $("etapa1").style.display = "block"; $("etapa2").style.display = "none";
-  $("etapa2").reset();
+  $("etapa2").reset(); setAlertasMedicas([]);
   $("pacResultados").innerHTML = ""; $("pacSel").textContent = "Ningún paciente seleccionado";
   $("fCitaMsg").textContent = "";
   document.querySelectorAll("[data-p]").forEach(b => b.classList.toggle("on", b.dataset.p === "existente"));
@@ -913,6 +952,35 @@ $("pacResultados").addEventListener("click", (e) => {
   $("pacResultados").innerHTML = ""; $("pacBuscar").value = "";
 });
 
+// ---------- Alertas médicas (nuevo paciente) ----------
+const alertasBtn = $("alertasBtn");
+const alertasPanel = $("alertasPanel");
+const alertasChecks = [...alertasPanel.querySelectorAll('input[type="checkbox"]')];
+const SIN_ALERGIAS = "Sin alergias";
+const esAlergia = (v) => v.startsWith("Alérgico");
+
+function actualizarTextoAlertas(){
+  const sel = alertasChecks.filter(c => c.checked).map(c => c.value);
+  alertasBtn.textContent = sel.length ? sel.join(", ") : "Seleccione";
+}
+alertasBtn.onclick = (e) => { e.stopPropagation(); alertasPanel.hidden = !alertasPanel.hidden; };
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("#alertasMedicas")) alertasPanel.hidden = true;
+});
+alertasPanel.addEventListener("change", (e) => {
+  const c = e.target;
+  if (c.checked) {
+    if (c.value === SIN_ALERGIAS) alertasChecks.forEach(o => { if (esAlergia(o.value)) o.checked = false; });
+    else if (esAlergia(c.value)) alertasChecks.find(o => o.value === SIN_ALERGIAS).checked = false;
+  }
+  actualizarTextoAlertas();
+});
+const getAlertasMedicas = () => alertasChecks.filter(c => c.checked).map(c => c.value);
+const setAlertasMedicas = (valores = []) => {
+  alertasChecks.forEach(c => c.checked = valores.includes(c.value));
+  actualizarTextoAlertas();
+};
+
 // Guardar: crea el paciente si es nuevo y luego la cita
 $("etapa2").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -929,7 +997,8 @@ $("etapa2").addEventListener("submit", async (e) => {
       const { data: np, error: eNp } = await supabase.from("pacientes").insert({
         nombres: v.n, apellidos: v.a, tipo_documento: $("nTipo").value, numero_documento: v.d,
         fecha_nacimiento: v.f, sexo: v.s, celular: v.c,
-        email: $("nEmail").value.trim() || null, distrito: $("nDir").value
+        email: $("nEmail").value.trim() || null, distrito: $("nDir").value,
+        alertas_medicas: getAlertasMedicas()
       }).select("id").single();
       if (eNp) throw new Error(eNp.code === "23505" ? "Ya existe un paciente con ese documento." : eNp.message);
       pid = np.id;
