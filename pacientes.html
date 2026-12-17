@@ -240,6 +240,7 @@ th{color:#6b7280;font-size:12px}
 .ab-mh{display:flex;justify-content:space-between;align-items:center;font-size:16px;margin-bottom:10px}
 .ab-disp{background:#dcfce7;color:#166534;border-radius:6px;padding:8px 12px;margin-bottom:10px}
 .ab-caja input{height:32px;border:1px solid #d1d5db;border-radius:6px;padding:0 8px;font-size:13px}
+.abono-verde{display:inline-block;background:#dcfce7;color:#166534;font-size:12px;font-weight:600;padding:4px 8px;border-radius:5px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -433,7 +434,7 @@ th{color:#6b7280;font-size:12px}
         <b id="p_sumaPrest">S/.0.00</b>
       </div>
       <table>
-        <thead><tr><th>Prestación</th><th>Pieza</th><th class="r">Dscto</th><th class="r">Precio</th><th class="r">Saldo</th><th></th></tr></thead>
+        <thead><tr><th>Pieza</th><th>Prestación</th><th class="r">Precio</th><th class="r">Saldo</th><th class="r">Dscto</th><th></th></tr></thead>
         <tbody id="p_det"></tbody>
       </table>
     </section>
@@ -634,7 +635,7 @@ let trat = [], pagosTrat = [];
 async function cargarTrat(){
   const [{ data, error }, { data: pg }] = await Promise.all([
     supabase.from("presupuestos")
-      .select("id, numero, total, estado, created_at, presupuesto_detalles(id), usuarios!usuario_id(nombres, apellidos)")
+      .select("id, numero, total, estado, created_at, presupuesto_detalles(id, subtotal, realizada), usuarios!usuario_id(nombres, apellidos)")
       .eq("paciente_id", pid).order("created_at", { ascending: false }),
     supabase.from("pagos").select("presupuesto_id, monto, estado").eq("paciente_id", pid)
   ]);
@@ -656,7 +657,9 @@ function renderTrat(){
   $("resumenTrat").textContent = `${trat.length} tratamientos · ordenados por fecha de creación`;
 
   const tarjeta = (t) => {
-    const total = Number(t.total), pag = pagadoDe(t.id), saldo = total - pag;
+    const total = Number(t.total), pag = pagadoDe(t.id);
+    const realizado = (t.presupuesto_detalles || []).filter(d => d.realizada).reduce((s, d) => s + Number(d.subtotal), 0);
+    const saldo = Math.max(0, realizado - pag), libre = pag - realizado > 0.005;
     const n = (t.presupuesto_detalles || []).length;
     const pct = total > 0 ? Math.min(100, Math.round(pag / total * 100)) : 0;
     const prof = t.usuarios ? `Dr(a). ${esc(t.usuarios.apellidos)} ${esc(t.usuarios.nombres)}` : "Sin profesional";
@@ -669,7 +672,7 @@ function renderTrat(){
       <div class="tcol3"><div class="gris">Total presupuesto</div><b>${soles(total)}</b></div>
       <div class="tcol3"><div class="gris">Abonado</div><b>${soles(pag)}</b></div>
       <div class="tcol3"><div class="gris">Saldo por abonar</div>
-        <b class="${saldo > 0 ? "rojo" : ""}">${soles(saldo)}</b>${saldo > 0 ? '<br><span class="etq">Deudas</span>' : ""}</div>
+        ${libre ? `<span class="abono-verde" data-pagos="${t.id}">Abono libre</span>` : `<b class="${saldo > 0 ? "rojo" : ""}" data-pagos="${t.id}" style="cursor:pointer">${soles(saldo)}</b>${saldo > 0 ? '<br><span class="etq">Deudas</span>' : ""}`}</div>
       <div class="flecha">›</div><button class="trash" data-borrar="${t.id}" title="Eliminar tratamiento">🗑</button></div>`;
   };
   $("listaTrat").innerHTML =
@@ -683,9 +686,17 @@ $("buscarTrat").oninput = renderTrat;
 $("listaTrat").addEventListener("click", (e) => {
   const b = e.target.closest("[data-borrar]");
   if (b) return borrarTratamiento(b.dataset.borrar);
+  const sp = e.target.closest("[data-pagos]");
+  if (sp) return irPagosTrat(sp.dataset.pagos);
   const c = e.target.closest(".trat");
   if (c) verPresupuesto(c.dataset.id);
 });
+
+// Abre el tratamiento y lleva a la sección de pagos
+async function irPagosTrat(id){
+  await verPresupuesto(id);
+  $("p_pagos").scrollIntoView({ behavior: "smooth", block: "start" });
+}
 
 async function cargarPagos(){
   const [{ data, error }, { data: pres }] = await Promise.all([
@@ -1194,14 +1205,19 @@ function render(){
   $("p_nPrest").textContent = detalles.length;
   $("p_sumaPrest").textContent = soles(realizado);
 
-  $("p_det").innerHTML = detalles.map(d => {
-    const saldo = Number(d.subtotal) - (pagadoPor[d.id] || 0);
+  // Pieza: solo el número; arcadas y sextantes con su nombre completo
+  const pz = (p) => { const m = String(p ?? "").match(/^\s*(\d+)/); return m ? m[1] : String(p ?? "").replace(/\s*\(.*\)\s*$/, "").trim(); };
+  // Prestaciones realizadas al final de la lista
+  const ordenados = [...detalles].sort((a, b) => Number(!!a.realizada) - Number(!!b.realizada));
+  $("p_det").innerHTML = ordenados.map(d => {
+    const saldo = Math.max(0, Number(d.subtotal) - (pagadoPor[d.id] || 0));
     const marcada = selSaldo.has(String(d.id));
     return `<tr style="${marcada ? "background:#e0f2fe" : ""}">
+      <td><span class="pz">${esc(pz(d.pieza)) || "—"}</span></td>
       <td><span class="circ ${d.realizada ? "on" : ""}" data-real="${d.id}" data-val="${d.realizada ? 1 : 0}" title="Marcar como realizada"></span>${esc(d.descripcion)}</td>
-      <td><span class="pz">${esc(d.pieza) || "—"}</span></td>
-      <td class="r">${soles(d.descuento)}</td><td class="r">${soles(d.subtotal)}</td>
-      <td class="r">${d.realizada ? `<span class="saldo-btn ${marcada ? "sel" : ""}" data-saldo="${d.id}">${soles(saldo)}</span>` : ""}</td>
+      <td class="r">${soles(d.subtotal)}</td>
+      <td class="r">${d.realizada && saldo > 0.005 ? `<span class="saldo-btn ${marcada ? "sel" : ""}" data-saldo="${d.id}">${soles(saldo)}</span>` : ""}</td>
+      <td class="r">${soles(d.descuento)}</td>
       <td><button class="btn sm" data-del="${d.id}">✕</button></td></tr>`;
   }).join("")
     || '<tr><td colspan="6" style="color:#6b7280">Sin prestaciones</td></tr>';
@@ -1228,6 +1244,13 @@ async function recalcular(){
   render(); cargarDeudaPaciente();
 }
 
+// Suma de los saldos seleccionados -> campo Monto (el usuario puede modificarlo)
+function actualizarMonto(){
+  const t = detalles.filter(d => selSaldo.has(String(d.id)))
+    .reduce((s, d) => s + Math.max(0, Number(d.subtotal) - (pagadoPor[d.id] || 0)), 0);
+  $("p_monto").value = t > 0.005 ? t.toFixed(2) : "";
+}
+
 $("p_det").addEventListener("click", async (e) => {
   const chk = e.target.closest("[data-real]");
   if (chk) {
@@ -1241,6 +1264,7 @@ $("p_det").addEventListener("click", async (e) => {
   if (sal) {
     const id = sal.dataset.saldo;
     selSaldo.has(id) ? selSaldo.delete(id) : selSaldo.add(id);
+    actualizarMonto();
     return render();
   }
   const b = e.target.closest("[data-del]"); if (!b) return;
@@ -1457,8 +1481,15 @@ async function saldosPaciente(){
   });
 }
 async function cargarDeudaPaciente(){
-  const lista = await saldosPaciente();
-  const deuda = lista.reduce((s, x) => s + Math.max(0, x.saldo), 0);
+  const [{ data: pr }, { data: pg }] = await Promise.all([
+    supabase.from("presupuestos").select("id, presupuesto_detalles(subtotal, realizada)").eq("paciente_id", pid),
+    supabase.from("pagos").select("presupuesto_id, monto").eq("paciente_id", pid).eq("estado", "confirmado")
+  ]);
+  const deuda = (pr || []).reduce((s, p) => {
+    const R = (p.presupuesto_detalles || []).filter(d => d.realizada).reduce((t, d) => t + Number(d.subtotal), 0);
+    const P = (pg || []).filter(x => String(x.presupuesto_id) === String(p.id)).reduce((t, x) => t + Number(x.monto), 0);
+    return s + Math.max(0, R - P);
+  }, 0);
   $("p_deudaPac").textContent = soles(deuda);
 }
 
