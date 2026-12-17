@@ -1267,8 +1267,8 @@ $("p_fPago").addEventListener("submit", async (e) => {
     .sort((x, y) => x.saldo - y.saldo);
 
   // 1) Registrar el pago (requiere caja abierta)
-  const cajaId = await cajaAbiertaId().catch(() => null);
-  if (!cajaId) return mostrar("No hay una caja abierta. Abra una caja antes de registrar pagos.");
+  let cajaId;
+  try { cajaId = await cajaAbiertaId(); } catch (err) { return mostrarError(err); }
   const { data: { session } } = await supabase.auth.getSession();
   const { data: pago, error: eP } = await supabase.from("pagos").insert({
     paciente_id: pacienteId, presupuesto_id: pres.id, monto,
