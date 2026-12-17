@@ -850,7 +850,7 @@ const DIAG = [
   {c:"ausente", n:"Ausente", col:"#6b7280"}
 ];
 
-let uid = null, pres = null, detalles = [], pagos = [], prests = [], citas = [], nDocs = 0;
+let uid = null, pres = null, detalles = [], pagos = [], transferencias = [], prests = [], citas = [], nDocs = 0;
 const sel = new Set();
 let diag = {};
 let tipoOdo = "permanente";
@@ -1123,10 +1123,17 @@ async function cargarAsignaciones(){
   pagadoPor = {};
   const ids = detalles.map(d => d.id);
   if (!ids.length) return;
-  const { data } = await supabase.from("pago_asignaciones")
-    .select("detalle_id, monto, pagos!inner(estado)").in("detalle_id", ids);
-  (data || []).filter(a => a.pagos?.estado === "confirmado")
+  const [{ data: asig, error: e1 }, { data: tr, error: e2 }] = await Promise.all([
+    supabase.from("pago_asignaciones")
+      .select("detalle_id, monto, pagos!inner(estado)").in("detalle_id", ids),
+    supabase.from("transferencias_abonos")
+      .select("detalle_destino_id, monto").in("detalle_destino_id", ids)
+  ]);
+  if (e1) throw e1;
+  if (e2) throw e2;
+  (asig || []).filter(a => a.pagos?.estado === "confirmado")
     .forEach(a => pagadoPor[a.detalle_id] = (pagadoPor[a.detalle_id] || 0) + Number(a.monto));
+  (tr || []).forEach(t => pagadoPor[t.detalle_destino_id] = (pagadoPor[t.detalle_destino_id] || 0) + Number(t.monto));
 }
 
 // Abono libre (pagos sin asignar) -> prestaciones realizadas con saldo pendiente, de menor saldo a mayor.
@@ -1136,10 +1143,14 @@ async function aplicarAbonoLibre(){
   if (!confirmados.length) return false;
   const { data: asig } = await supabase.from("pago_asignaciones")
     .select("pago_id, monto").in("pago_id", confirmados.map(p => p.id));
-  const usado = {};
+  const { data: tr, error: eT } = await supabase.from("transferencias_abonos")
+    .select("pago_id, monto").eq("presupuesto_origen_id", pres.id);
+  if (eT) { mostrarError(eT); return false; }
+  const usado = {}, trasladado = {};
   (asig || []).forEach(a => usado[a.pago_id] = (usado[a.pago_id] || 0) + Number(a.monto));
+  (tr || []).forEach(t => trasladado[t.pago_id] = (trasladado[t.pago_id] || 0) + Number(t.monto));
   const libres = confirmados
-    .map(p => ({ pago_id: p.id, libre: Number(p.monto) - (usado[p.id] || 0) }))
+    .map(p => ({ pago_id: p.id, libre: Number(p.monto) - (usado[p.id] || 0) - (trasladado[p.id] || 0) }))
     .filter(x => x.libre > 0.005);
   const pendientes = detalles.filter(d => d.realizada)
     .map(d => ({ id: d.id, saldo: Number(d.subtotal) - (pagadoPor[d.id] || 0) }))
@@ -1165,14 +1176,19 @@ async function aplicarAbonoLibre(){
 }
 
 async function cargarDetalle(){
-  const [{ data: det }, { data: pg }, { data: us }] = await Promise.all([
+  const [{ data: det }, { data: pg }, { data: tr, error: eTr }, { data: us }] = await Promise.all([
     supabase.from("presupuesto_detalles").select("*").eq("presupuesto_id", pres.id),
     supabase.from("pagos").select("*").eq("presupuesto_id", pres.id).order("fecha_pago", { ascending: false }),
+    supabase.from("transferencias_abonos").select("*")
+      .or(`presupuesto_origen_id.eq.${pres.id},presupuesto_destino_id.eq.${pres.id}`)
+      .order("fecha_transferencia", { ascending: false }),
     pres.usuario_id ? supabase.from("usuarios").select("nombres, apellidos").eq("id2", pres.usuario_id).maybeSingle()
                     : Promise.resolve({ data: null })
   ]);
+  if (eTr) return mostrarError(eTr);
   detalles = det || [];
   pagos = pg || [];
+  transferencias = tr || [];
   await cargarAsignaciones();
   if (await aplicarAbonoLibre()) await cargarAsignaciones();
   $("p_profesional").textContent = us ? `Dr(a). ${us.nombres} ${us.apellidos}` : "—";
@@ -1185,7 +1201,10 @@ function render(){
     $("p_det").innerHTML = ""; $("p_pagos_t").innerHTML = ""; $("p_nPrest").textContent = "0"; $("p_sumaPrest").textContent = soles(0);
     return;
   }
-  const pagado = pagos.filter(p => p.estado === "confirmado").reduce((s,p) => s + Number(p.monto), 0);
+  const pagadoDirecto = pagos.filter(p => p.estado === "confirmado").reduce((s,p) => s + Number(p.monto), 0);
+  const recibido = transferencias.filter(t => t.presupuesto_destino_id === pres.id).reduce((s,t) => s + Number(t.monto), 0);
+  const enviado = transferencias.filter(t => t.presupuesto_origen_id === pres.id).reduce((s,t) => s + Number(t.monto), 0);
+  const pagado = pagadoDirecto + recibido - enviado;
   const total = Number(pres.total);
   const realizado = detalles.filter(d => d.realizada).reduce((s,d) => s + Number(d.subtotal), 0);
   $("p_numero").textContent = "#" + pres.numero;
@@ -1225,12 +1244,22 @@ function render(){
   const filtro = $("p_filtroPagos").value;
   const visibles = pagos
     .filter(p => filtro === "todos" || (filtro === "anulados" ? p.estado === "anulado" : p.estado !== "anulado"))
-    .slice().sort((a, b) => new Date(b.fecha_pago) - new Date(a.fecha_pago));
+    .map(p => ({ fecha: p.fecha_pago, metodo: p.metodo_pago, referencia: p.referencia, monto: p.monto, estado: p.estado }))
+    .concat(transferencias.map(t => ({
+      fecha: t.fecha_transferencia,
+      metodo: "Traslado de abono",
+      referencia: t.presupuesto_destino_id === pres.id
+        ? `Recibido desde tratamiento #${t.presupuesto_origen_id}`
+        : `Enviado al tratamiento #${t.presupuesto_destino_id}`,
+      monto: t.monto,
+      estado: "transferencia"
+    })))
+    .sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
   $("p_pagos_t").innerHTML = visibles.map(p => `<tr style="${p.estado === "anulado" ? "color:#9ca3af" : ""}">
-      <td>${new Date(p.fecha_pago).toLocaleDateString("es-PE")}</td><td>${esc(p.metodo_pago)}</td>
+      <td>${new Date(p.fecha).toLocaleDateString("es-PE")}</td><td>${esc(p.metodo)}</td>
       <td>${esc(p.referencia)}</td><td class="r">${soles(p.monto)}</td>
       <td>${esc(p.estado)}</td></tr>`).join("")
-    || '<tr><td colspan="5" style="color:#6b7280">Sin pagos</td></tr>';
+    || '<tr><td colspan="5" style="color:#6b7280">Sin pagos ni transferencias</td></tr>';
 }
 
 async function recalcular(){
@@ -1324,11 +1353,21 @@ $("p_fPago").addEventListener("submit", async (e) => {
 
 // ---------- Abono libre: distribuir a otros tratamientos del paciente ----------
 let abDisp = 0;
-const abonoLibre = () => {
-  const pagado = pagos.filter(p => p.estado === "confirmado").reduce((s,p) => s + Number(p.monto), 0);
-  const realizado = detalles.filter(d => d.realizada).reduce((s,d) => s + Number(d.subtotal), 0);
-  return Math.max(0, pagado - realizado);
-};
+async function abonoLibre(){
+  const confirmados = pagos.filter(p => p.estado === "confirmado");
+  if (!confirmados.length) return 0;
+  const ids = confirmados.map(p => p.id);
+  const [{ data: asig, error: e1 }, { data: tr, error: e2 }] = await Promise.all([
+    supabase.from("pago_asignaciones").select("pago_id, monto").in("pago_id", ids),
+    supabase.from("transferencias_abonos").select("pago_id, monto").eq("presupuesto_origen_id", pres.id).in("pago_id", ids)
+  ]);
+  if (e1) throw e1;
+  if (e2) throw e2;
+  const usado = {}, trasladado = {};
+  (asig || []).forEach(a => usado[a.pago_id] = (usado[a.pago_id] || 0) + Number(a.monto));
+  (tr || []).forEach(t => trasladado[t.pago_id] = (trasladado[t.pago_id] || 0) + Number(t.monto));
+  return Math.max(0, confirmados.reduce((s,p) => s + Number(p.monto) - (usado[p.id] || 0) - (trasladado[p.id] || 0), 0));
+}
 const actualizarRestAb = () => {
   const suma = [...document.querySelectorAll("[data-ab]")].reduce((s,i) => s + (Number(i.value) || 0), 0);
   const rest = Math.round((abDisp - suma) * 100) / 100;
@@ -1337,7 +1376,8 @@ const actualizarRestAb = () => {
 };
 async function abrirAbono(){
   if (!pres) return;
-  abDisp = abonoLibre();
+  try { abDisp = await abonoLibre(); }
+  catch (e) { return mostrarError(e); }
   if (abDisp <= 0.005) return;
   const otros = (await saldosPaciente()).filter(x => String(x.id) !== String(pres.id));
   $("abDisp").textContent = soles(abDisp);
@@ -1354,56 +1394,18 @@ async function abrirAbono(){
   actualizarRestAb();
   $("modalAbono").classList.add("abierto");
 }
-// Traslada montos desde los pagos libres de este presupuesto hacia otros presupuestos del paciente
+// Traslada abono libre mediante una función transaccional de Supabase.
+// El pago original nunca se modifica ni se duplica.
 async function trasladarAbono(montos){
-  const cajaId = await cajaAbiertaId();   // se valida antes de modificar cualquier pago
-  const { data: po, error: e1 } = await supabase.from("pagos")
-    .select("id, monto, metodo_pago, fecha_pago").eq("presupuesto_id", pres.id).eq("estado", "confirmado")
-    .order("fecha_pago", { ascending: true });
-  if (e1) throw e1;
-  const ids = (po || []).map(p => p.id);
-  let asig = [];
-  if (ids.length) {
-    const { data, error } = await supabase.from("pago_asignaciones").select("pago_id, monto").in("pago_id", ids);
-    if (error) throw error;
-    asig = data || [];
-  }
-  const usado = {};
-  asig.forEach(a => usado[a.pago_id] = (usado[a.pago_id] || 0) + Number(a.monto));
-  const origen = (po || []).map(p => ({ ...p, libre: Number(p.monto) - (usado[p.id] || 0) })).filter(p => p.libre > 0.005);
-
-  const piezas = [];
-  for (const m of montos) {
-    let falta = m.m;
-    while (falta > 0.005) {
-      const o = origen.find(x => x.libre > 0.005);
-      if (!o) throw new Error("El abono libre ya no es suficiente. Actualice la página.");
-      const t = Math.min(falta, o.libre);
-      piezas.push({ destino: m.id, origen: o, monto: Math.round(t * 100) / 100 });
-      o.libre -= t; falta -= t;
-    }
-  }
-
-  // Descuenta lo trasladado de los pagos de origen (si queda en cero, se elimina el pago)
-  const tomado = new Map();
-  piezas.forEach(z => tomado.set(z.origen.id, (tomado.get(z.origen.id) || 0) + z.monto));
-  for (const [idPago, t] of tomado) {
-    const orig = origen.find(p => p.id === idPago);
-    const nuevo = Math.round((Number(orig.monto) - t) * 100) / 100;
-    const { error } = nuevo <= 0.005
-      ? await supabase.from("pagos").delete().eq("id", idPago)
-      : await supabase.from("pagos").update({ monto: nuevo }).eq("id", idPago);
-    if (error) throw error;
-  }
-
-  // Crea los pagos en los presupuestos de destino
-  const usu = await usuarioActual();
-  const filas = piezas.map(z => ({
-    paciente_id: pacienteId, presupuesto_id: Number(z.destino), monto: z.monto,
-    metodo_pago: z.origen.metodo_pago, referencia: `Traslado de abono libre desde #${pres.numero}`,
-    estado: "confirmado", usuario_id: usu, caja_id: cajaId
+  const traslados = montos.map(m => ({
+    presupuesto_destino_id: Number(m.id),
+    monto: Math.round(Number(m.m) * 100) / 100
   }));
-  const { error } = await supabase.from("pagos").insert(filas);
+  const { error } = await supabase.rpc("trasladar_abonos_libres", {
+    p_presupuesto_origen_id: Number(pres.id),
+    p_traslados: traslados,
+    p_observaciones: null
+  });
   if (error) throw error;
 }
 $("p_deudaBox").addEventListener("click", () => {
@@ -1475,20 +1477,37 @@ async function saldosPaciente(){
     supabase.from("presupuestos").select("id, numero, total, created_at").eq("paciente_id", pid).order("created_at", { ascending: false }),
     supabase.from("pagos").select("presupuesto_id, monto").eq("paciente_id", pid).eq("estado", "confirmado")
   ]);
+  const ids = (pr || []).map(p => p.id);
+  const { data: tr, error } = ids.length
+    ? await supabase.from("transferencias_abonos").select("presupuesto_origen_id, presupuesto_destino_id, monto")
+        .or(`presupuesto_origen_id.in.(${ids.join(",")}),presupuesto_destino_id.in.(${ids.join(",")})`)
+    : { data: [], error: null };
+  if (error) throw error;
   return (pr || []).map(p => {
-    const pagado = (pg || []).filter(x => String(x.presupuesto_id) === String(p.id)).reduce((s,x) => s + Number(x.monto), 0);
+    const directos = (pg || []).filter(x => String(x.presupuesto_id) === String(p.id)).reduce((s,x) => s + Number(x.monto), 0);
+    const recibidos = (tr || []).filter(x => String(x.presupuesto_destino_id) === String(p.id)).reduce((s,x) => s + Number(x.monto), 0);
+    const enviados = (tr || []).filter(x => String(x.presupuesto_origen_id) === String(p.id)).reduce((s,x) => s + Number(x.monto), 0);
+    const pagado = directos + recibidos - enviados;
     return { ...p, total: Number(p.total), pagado, saldo: Number(p.total) - pagado };
   });
 }
 async function cargarDeudaPaciente(){
   const [{ data: pr }, { data: pg }] = await Promise.all([
-    supabase.from("presupuestos").select("id, presupuesto_detalles(subtotal, realizada)").eq("paciente_id", pid),
+    supabase.from("presupuestos").select("id, total, presupuesto_detalles(subtotal, realizada)").eq("paciente_id", pid),
     supabase.from("pagos").select("presupuesto_id, monto").eq("paciente_id", pid).eq("estado", "confirmado")
   ]);
+  const ids = (pr || []).map(p => p.id);
+  const { data: tr, error } = ids.length
+    ? await supabase.from("transferencias_abonos").select("presupuesto_origen_id, presupuesto_destino_id, monto")
+        .or(`presupuesto_origen_id.in.(${ids.join(",")}),presupuesto_destino_id.in.(${ids.join(",")})`)
+    : { data: [], error: null };
+  if (error) return mostrarError(error);
   const deuda = (pr || []).reduce((s, p) => {
     const R = (p.presupuesto_detalles || []).filter(d => d.realizada).reduce((t, d) => t + Number(d.subtotal), 0);
-    const P = (pg || []).filter(x => String(x.presupuesto_id) === String(p.id)).reduce((t, x) => t + Number(x.monto), 0);
-    return s + Math.max(0, R - P);
+    const directos = (pg || []).filter(x => String(x.presupuesto_id) === String(p.id)).reduce((t, x) => t + Number(x.monto), 0);
+    const recibidos = (tr || []).filter(x => String(x.presupuesto_destino_id) === String(p.id)).reduce((t, x) => t + Number(x.monto), 0);
+    const enviados = (tr || []).filter(x => String(x.presupuesto_origen_id) === String(p.id)).reduce((t, x) => t + Number(x.monto), 0);
+    return s + Math.max(0, R - (directos + recibidos - enviados));
   }, 0);
   $("p_deudaPac").textContent = soles(deuda);
 }
