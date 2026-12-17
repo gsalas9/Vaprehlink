@@ -1266,12 +1266,14 @@ $("p_fPago").addEventListener("submit", async (e) => {
     .filter(x => x.saldo > 0)
     .sort((x, y) => x.saldo - y.saldo);
 
-  // 1) Registrar el pago
+  // 1) Registrar el pago (requiere caja abierta)
+  const cajaId = await cajaAbiertaId().catch(() => null);
+  if (!cajaId) return mostrar("No hay una caja abierta. Abra una caja antes de registrar pagos.");
   const { data: { session } } = await supabase.auth.getSession();
   const { data: pago, error: eP } = await supabase.from("pagos").insert({
     paciente_id: pacienteId, presupuesto_id: pres.id, monto,
     metodo_pago: $("p_metodo").value, referencia: $("p_ref").value || null,
-    estado: "confirmado", usuario_id: await usuarioActual()
+    estado: "confirmado", usuario_id: await usuarioActual(), caja_id: cajaId
   }).select("id").single();
   if (eP) return mostrarError(eP);
 
@@ -1330,6 +1332,7 @@ async function abrirAbono(){
 }
 // Traslada montos desde los pagos libres de este presupuesto hacia otros presupuestos del paciente
 async function trasladarAbono(montos){
+  const cajaId = await cajaAbiertaId();   // se valida antes de modificar cualquier pago
   const { data: po, error: e1 } = await supabase.from("pagos")
     .select("id, monto, metodo_pago, fecha_pago").eq("presupuesto_id", pres.id).eq("estado", "confirmado")
     .order("fecha_pago", { ascending: true });
@@ -1374,7 +1377,7 @@ async function trasladarAbono(montos){
   const filas = piezas.map(z => ({
     paciente_id: pacienteId, presupuesto_id: Number(z.destino), monto: z.monto,
     metodo_pago: z.origen.metodo_pago, referencia: `Traslado de abono libre desde #${pres.numero}`,
-    estado: "confirmado", usuario_id: usu
+    estado: "confirmado", usuario_id: usu, caja_id: cajaId
   }));
   const { error } = await supabase.from("pagos").insert(filas);
   if (error) throw error;
@@ -1430,6 +1433,17 @@ $("btnNuevoTrat").onclick = async () => {
   if (error) return mostrar("Error: " + error.message);
   verPresupuesto(data.id);   // abre el tratamiento recién creado
 };
+
+// Caja abierta del usuario actual (cajas.usuario_id = usuarios.id2)
+async function cajaAbiertaId(){
+  const uid2 = await usuarioActual();
+  const { data, error } = await supabase.from("cajas").select("id")
+    .eq("usuario_id", uid2).eq("estado", "abierta")
+    .order("fecha_apertura", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("No hay una caja abierta. Abra una caja antes de registrar pagos.");
+  return data.id;
+}
 
 // Saldos de todos los presupuestos del paciente (todos los estados): total menos pagos confirmados
 async function saldosPaciente(){
