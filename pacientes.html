@@ -673,7 +673,7 @@ function renderTrat(){
   const tarjeta = (t) => {
     const total = Number(t.total), pag = pagadoDe(t.id);
     const realizado = (t.presupuesto_detalles || []).filter(d => d.realizada).reduce((s, d) => s + Number(d.subtotal), 0);
-    const saldo = saldoPres[t.id] || 0, libre = false;
+    const saldo = saldoPres[t.id] || 0, libre = realizado > 0 && saldo <= 0.005 && favorActual > 0.005;
     const n = (t.presupuesto_detalles || []).length;
     const pct = total > 0 ? Math.min(100, Math.round(pag / total * 100)) : 0;
     const prof = t.usuarios ? `Dr(a). ${esc(t.usuarios.apellidos)} ${esc(t.usuarios.nombres)}` : "Sin profesional";
@@ -1270,10 +1270,10 @@ $("p_fPago").addEventListener("submit", async (e) => {
   const monto = Number($("p_monto").value);
   if (!(monto > 0)) return mostrar("El monto debe ser mayor a 0.");
 
-  // Prestaciones seleccionadas (realizadas), de menor saldo a mayor saldo
-  const elegidas = detalles.filter(d => selSaldo.has(String(d.id)))
-    .map(d => ({ id: d.id, saldo: Number(d.subtotal) - (pagadoPor[d.id] || 0) }))
-    .filter(x => x.saldo > 0)
+  // Prestaciones a pagar: las seleccionadas o, si no hay selección, todas las realizadas con saldo pendiente
+  const pendientes = detalles.filter(d => d.realizada && (selSaldo.size === 0 || selSaldo.has(String(d.id))))
+    .map(d => ({ id: d.id, saldo: Math.max(0, Number(d.subtotal) - (pagadoPor[d.id] || 0)) }))
+    .filter(x => x.saldo > 0.005)
     .sort((x, y) => x.saldo - y.saldo);
 
   // 1) Registrar el pago (requiere caja abierta)
@@ -1290,7 +1290,7 @@ $("p_fPago").addEventListener("submit", async (e) => {
   // 2) Repartir el monto entre las prestaciones seleccionadas; el sobrante es saldo a favor del paciente
   let resto = monto;
   const filas = [];
-  for (const x of elegidas) {
+  for (const x of pendientes) {
     if (resto <= 0) break;
     const m = Math.min(x.saldo, resto);
     filas.push({ pago_id: pago.id, detalle_id: x.id, monto: Number(m.toFixed(2)) });
@@ -1304,7 +1304,7 @@ $("p_fPago").addEventListener("submit", async (e) => {
     const { error: eG } = await supabase.from("movimientos_saldo_paciente").insert({
       paciente_id: pacienteId, tipo: "generacion", monto: Number(resto.toFixed(2)), pago_id: pago.id
     });
-    if (eG) return mostrarError(eG);
+    if (eG) return mostrarError(new Error("El pago se registró, pero no se pudo guardar el saldo a favor: " + eG.message));
   }
 
   e.target.reset();
