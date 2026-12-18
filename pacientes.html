@@ -505,6 +505,25 @@ th{color:#6b7280;font-size:12px}
     </div>
   </div>
 </div>
+
+<div class="ab-modal" id="modalEvol">
+  <div class="ab-caja" style="width:min(680px,94vw)">
+    <div class="ab-mh">
+      <div><b>Nueva evolución</b><div id="ev_pac" class="gris" style="margin-top:2px"></div></div>
+      <button class="btn sm" id="ev_cerrar">✕</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+      <label>Profesional<select id="ev_prof"></select></label>
+      <label>Fecha<input type="date" id="ev_fecha"></label>
+    </div>
+    <textarea id="ev_txt" rows="6" placeholder="Escribe la evolución" style="width:100%;border:1px solid #d1d5db;border-radius:6px;padding:10px;font-size:13px;font-family:inherit;resize:vertical"></textarea>
+    <div class="errp" id="ev_msg"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+      <button class="btn sm" id="ev_cancelar">Cancelar</button>
+      <button class="btn azul sm" id="ev_guardar">Guardar evolución</button>
+    </div>
+  </div>
+</div>
 <script type="module">
 import { supabase } from "./js/supabase.js";
 import { setRol, puede } from "./js/roles.js";
@@ -1298,10 +1317,9 @@ $("p_det").addEventListener("click", async (e) => {
     const nuevo = chk.dataset.val !== "1";
     if (!nuevo && !puede('desmarcarRealizada')) return;
     if (nuevo && !puede('marcarRealizada')) return;
-    if (!nuevo) selSaldo.delete(chk.dataset.real);
-    const { error } = nuevo
-      ? await supabase.from("presupuesto_detalles").update({ realizada: true }).eq("id", chk.dataset.real)
-      : await supabase.rpc("desmarcar_realizada", { p_detalle: Number(chk.dataset.real), p_usuario: await usuarioActual() });
+    if (nuevo) return abrirEvolucion(Number(chk.dataset.real));
+    selSaldo.delete(chk.dataset.real);
+    const { error } = await supabase.rpc("desmarcar_realizada", { p_detalle: Number(chk.dataset.real), p_usuario: await usuarioActual() });
     if (error) return mostrarError(error);
     invalidarCacheTrat();
     return cargarDetalle();
@@ -1425,6 +1443,52 @@ $("apl_si").onclick = async () => {
   $("modalAplic").style.display = "none";
   invalidarCacheTrat();
   mostrar("Saldo a favor aplicado.", true);
+  cargarDetalle();
+};
+
+// ---------- Nueva evolución al marcar realizada ----------
+let evDetalleId = null, _profsCargados = false;
+async function abrirEvolucion(detalleId){
+  evDetalleId = detalleId;
+  $("ev_pac").textContent = "Paciente " + $("nm").textContent;
+  $("ev_fecha").value = new Date().toLocaleDateString("en-CA", { timeZone: "America/Lima" });
+  $("ev_txt").value = "";
+  $("ev_msg").textContent = "";
+  if (!_profsCargados) {
+    const { data } = await supabase.from("usuarios").select("id2, nombres, apellidos").order("apellidos");
+    $("ev_prof").innerHTML = (data || []).map(u => `<option value="${u.id2}">${esc(u.nombres)} ${esc(u.apellidos)}</option>`).join("");
+    _profsCargados = true;
+  }
+  const uId = await usuarioActual();
+  if (uId) $("ev_prof").value = String(uId);
+  $("modalEvol").classList.add("abierto");
+  $("ev_txt").focus();
+}
+const cerrarEvolucion = () => { $("modalEvol").classList.remove("abierto"); evDetalleId = null; };
+$("ev_cerrar").onclick = cerrarEvolucion;
+$("ev_cancelar").onclick = cerrarEvolucion;
+$("ev_guardar").onclick = async () => {
+  const txt = $("ev_txt").value.trim();
+  if (!txt) return ($("ev_msg").textContent = "Escribe la evolución antes de guardar.");
+  const uId = Number($("ev_prof").value) || await usuarioActual();
+  $("ev_guardar").disabled = true;
+  const { error: eEv } = await supabase.from("evoluciones").insert({
+    paciente_id: Number(pacienteId),
+    presupuesto_id: pres?.id ?? null,
+    detalle_id: evDetalleId,
+    usuario_id: uId,
+    fecha_evolucion: $("ev_fecha").value || new Date().toLocaleDateString("en-CA", { timeZone: "America/Lima" }),
+    evolucion: txt
+  });
+  if (eEv) { $("ev_guardar").disabled = false; return ($("ev_msg").textContent = "Error: " + eEv.message); }
+  const { error: eDet } = await supabase.from("presupuesto_detalles")
+    .update({ realizada: true, realizado_por: await usuarioActual() })
+    .eq("id", evDetalleId);
+  $("ev_guardar").disabled = false;
+  if (eDet) return ($("ev_msg").textContent = "Error: " + eDet.message);
+  cerrarEvolucion();
+  invalidarCacheTrat();
+  mostrar("Evolución guardada y prestación marcada como realizada.", true);
   cargarDetalle();
 };
 
