@@ -1139,7 +1139,7 @@ async function cargarAsignaciones(){
   if (!ids.length) return;
   const [{ data: asig }, { data: apl }] = await Promise.all([
     supabase.from("pago_asignaciones").select("detalle_id, monto, pagos!inner(estado)").in("detalle_id", ids),
-    supabase.from("movimientos_saldo_paciente").select("detalle_id, monto").eq("tipo", "aplicacion").in("detalle_id", ids)
+    supabase.from("pagos_saldo_paciente").select("detalle_id, monto").eq("tipo", "aplicacion").in("detalle_id", ids)
   ]);
   (asig || []).filter(a => a.pagos?.estado === "confirmado")
     .forEach(a => pagadoPor[a.detalle_id] = (pagadoPor[a.detalle_id] || 0) + Number(a.monto));
@@ -1301,7 +1301,7 @@ $("p_fPago").addEventListener("submit", async (e) => {
     if (eA) return mostrarError(eA);
   }
   if (resto > 0.005) {
-    const { error: eG } = await supabase.from("movimientos_saldo_paciente").insert({
+    const { error: eG } = await supabase.from("pagos_saldo_paciente").insert({
       paciente_id: pacienteId, tipo: "generacion", monto: Number(resto.toFixed(2)), pago_id: pago.id
     });
     if (eG) return mostrarError(new Error("El pago se registró, pero no se pudo guardar el saldo a favor: " + eG.message));
