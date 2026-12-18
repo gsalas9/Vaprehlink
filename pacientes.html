@@ -526,7 +526,7 @@ th{color:#6b7280;font-size:12px}
 </div>
 <script type="module">
 import { supabase } from "./js/supabase.js";
-import { setRol, puede } from "./js/roles.js";
+import { setRol, puede, esDoctor } from "./js/roles.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
@@ -1165,7 +1165,7 @@ async function cargarCitas(){
 function renderBarra(){
   const atendidas = citas.filter(c => c.estado === "atendida").length;
   const iconos = [
-    ["✎", "Evoluciones", atendidas],
+    ['<span class="circ on" style="margin:0;width:16px;height:16px"></span>', "Evoluciones", atendidas],
     ["℞", "Recetas", 0],
     ["⚗", "Órdenes médicas", 0],
     ["📄", "Documentos clínicos", nDocs],
@@ -1195,7 +1195,7 @@ async function cargarUltimo(){
   await cargarDetalle();
 }
 
-let categorias = [], catActual = null, prestSel = null, selSaldo = new Set(), pagadoPor = {};
+let categorias = [], catActual = null, prestSel = null, selSaldo = new Set(), pagadoPor = {}, conEvolucion = new Set();
 
 async function cargarAsignaciones(){
   pagadoPor = {};
@@ -1211,14 +1211,16 @@ async function cargarAsignaciones(){
 }
 
 async function cargarDetalle(){
-  const [{ data: det }, { data: pg }, { data: us }] = await Promise.all([
+  const [{ data: det }, { data: pg }, { data: us }, { data: evs }] = await Promise.all([
     supabase.from("presupuesto_detalles").select("*").eq("presupuesto_id", pres.id),
     supabase.from("pagos").select("*").eq("presupuesto_id", pres.id).order("fecha_pago", { ascending: false }),
     pres.usuario_id ? supabase.from("usuarios").select("nombres, apellidos").eq("id2", pres.usuario_id).maybeSingle()
-                    : Promise.resolve({ data: null })
+                    : Promise.resolve({ data: null }),
+    supabase.from("evoluciones").select("detalle_id").eq("presupuesto_id", pres.id)
   ]);
   detalles = det || [];
   pagos = pg || [];
+  conEvolucion = new Set((evs || []).map(e => e.detalle_id).filter(Boolean));
   await cargarAsignaciones();
   await cargarSaldos();
   $("p_profesional").textContent = us ? `Dr(a). ${us.nombres} ${us.apellidos}` : "—";
@@ -1263,7 +1265,7 @@ function render(){
     const saldo = Math.max(0, Number(d.subtotal) - (pagadoPor[d.id] || 0));
     const marcada = selSaldo.has(String(d.id));
     return `<tr style="${marcada ? "background:#e0f2fe" : ""}">
-      <td style="width:28px"><span class="circ ${d.realizada ? "on" : ""}" data-real="${d.id}" data-val="${d.realizada ? 1 : 0}" title="Marcar como realizada"></span></td>
+      <td style="width:28px;white-space:nowrap"><span class="circ ${d.realizada ? "on" : ""}" data-real="${d.id}" data-val="${d.realizada ? 1 : 0}" title="Marcar como realizada"></span>${d.realizada && !conEvolucion.has(d.id) ? `<span data-ev="${d.id}" title="Sin evolución" style="color:#dc2626;font-size:12px;cursor:pointer;vertical-align:middle">●</span>` : ""}</td>
       <td><span class="pz">${esc(pz(d.pieza)) || "—"}</span></td>
       <td>${esc(d.descripcion)}</td>
       <td class="r">${soles(d.subtotal)}</td>
@@ -1312,17 +1314,22 @@ $("p_det").addEventListener("change", (e) => {
 });
 
 $("p_det").addEventListener("click", async (e) => {
+  const evBtn = e.target.closest("[data-ev]");
+  if (evBtn) return abrirEvolucion(Number(evBtn.dataset.ev));
   const chk = e.target.closest("[data-real]");
   if (chk) {
     const nuevo = chk.dataset.val !== "1";
     if (!nuevo && !puede('desmarcarRealizada')) return;
     if (nuevo && !puede('marcarRealizada')) return;
-    if (nuevo) return abrirEvolucion(Number(chk.dataset.real));
-    selSaldo.delete(chk.dataset.real);
-    const { error } = await supabase.rpc("desmarcar_realizada", { p_detalle: Number(chk.dataset.real), p_usuario: await usuarioActual() });
+    if (!nuevo) selSaldo.delete(chk.dataset.real);
+    const { error } = nuevo
+      ? await supabase.from("presupuesto_detalles").update({ realizada: true, realizado_por: await usuarioActual() }).eq("id", chk.dataset.real)
+      : await supabase.rpc("desmarcar_realizada", { p_detalle: Number(chk.dataset.real), p_usuario: await usuarioActual() });
     if (error) return mostrarError(error);
     invalidarCacheTrat();
-    return cargarDetalle();
+    await cargarDetalle();
+    if (nuevo) abrirEvolucion(Number(chk.dataset.real));
+    return;
   }
   const apl = e.target.closest("[data-aplicar]");
   if (apl) {
@@ -1461,6 +1468,7 @@ async function abrirEvolucion(detalleId){
   }
   const uId = await usuarioActual();
   if (uId) $("ev_prof").value = String(uId);
+  $("ev_prof").disabled = esDoctor();
   $("modalEvol").classList.add("abierto");
   $("ev_txt").focus();
 }
@@ -1469,7 +1477,7 @@ $("ev_cerrar").onclick = cerrarEvolucion;
 $("ev_cancelar").onclick = cerrarEvolucion;
 $("ev_guardar").onclick = async () => {
   const txt = $("ev_txt").value.trim();
-  if (!txt) return ($("ev_msg").textContent = "Escribe la evolución antes de guardar.");
+  if (!txt) return cerrarEvolucion();
   const uId = Number($("ev_prof").value) || await usuarioActual();
   $("ev_guardar").disabled = true;
   const { error: eEv } = await supabase.from("evoluciones").insert({
@@ -1480,16 +1488,12 @@ $("ev_guardar").onclick = async () => {
     fecha_evolucion: $("ev_fecha").value || new Date().toLocaleDateString("en-CA", { timeZone: "America/Lima" }),
     evolucion: txt
   });
-  if (eEv) { $("ev_guardar").disabled = false; return ($("ev_msg").textContent = "Error: " + eEv.message); }
-  const { error: eDet } = await supabase.from("presupuesto_detalles")
-    .update({ realizada: true, realizado_por: await usuarioActual() })
-    .eq("id", evDetalleId);
   $("ev_guardar").disabled = false;
-  if (eDet) return ($("ev_msg").textContent = "Error: " + eDet.message);
+  if (eEv) return ($("ev_msg").textContent = "Error: " + eEv.message);
+  conEvolucion.add(evDetalleId);
   cerrarEvolucion();
-  invalidarCacheTrat();
-  mostrar("Evolución guardada y prestación marcada como realizada.", true);
-  cargarDetalle();
+  mostrar("Evolución guardada.", true);
+  render();
 };
 
 // ---------- Estado, comentario y nuevo presupuesto ----------
