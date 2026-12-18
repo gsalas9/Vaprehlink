@@ -1264,8 +1264,27 @@ $("p_det").addEventListener("click", async (e) => {
 $("p_filtroPagos").onchange = () => render();
 
 // ---------- Pagos ----------
+let registrandoPago = false;
 $("p_fPago").addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (registrandoPago) return;            // evita registros duplicados por clics repetidos
+  registrandoPago = true;
+  const btn = e.target.querySelector("button");
+  const textoOriginal = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Registrando…";
+  try {
+    await registrarPago(e);
+  } catch (err) {
+    mostrarError(err);
+  } finally {
+    registrandoPago = false;
+    btn.disabled = false;
+    btn.textContent = textoOriginal;
+  }
+});
+
+async function registrarPago(e){
   if (!pres) return mostrar("Primero cree un presupuesto.");
   const monto = Number($("p_monto").value);
   if (!(monto > 0)) return mostrar("El monto debe ser mayor a 0.");
@@ -1311,8 +1330,7 @@ $("p_fPago").addEventListener("submit", async (e) => {
   selSaldo.clear();
   mostrar("Pago registrado." + (resto > 0.005 ? ` Sobrante ${soles(resto)} queda como saldo a favor del paciente.` : ""), true);
   cargarDetalle();
-});
-
+}
 
 // ---------- Aplicar saldo a favor a una prestación (manual, con confirmación) ----------
 let aplDet = null;
