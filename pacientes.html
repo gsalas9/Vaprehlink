@@ -507,7 +507,7 @@ th{color:#6b7280;font-size:12px}
 </div>
 <script type="module">
 import { supabase } from "./js/supabase.js";
-import { setRol } from "./js/roles.js";  
+import { setRol, puede } from "./js/roles.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
@@ -526,8 +526,9 @@ let _usuarioId;
 async function usuarioActual(){
   if (_usuarioId !== undefined) return _usuarioId;
   const { data: { session } } = await supabase.auth.getSession();
-  const { data } = await supabase.from("usuarios").select("id2")
+  const { data } = await supabase.from("usuarios").select("id2, rol")
     .eq("id", session?.user?.id ?? "").maybeSingle();
+  setRol(data?.rol);
   _usuarioId = data?.id2 ?? null;
   return _usuarioId;
 }
@@ -633,23 +634,9 @@ function verVista(v){
   $("vCitas").hidden = true;
   $("vTrat").hidden = v !== "trat";
   $("vPagos").hidden = v !== "pagos";
-
-  // Ocultar pestañas según rol
-  $("tabDatos").hidden = !puede('verDatosPersonales');
-  $("tabPagos").hidden = !puede('verPagosRealizados');
-
-  // Si intenta entrar a una pestaña prohibida, redirigir a Tratamientos
-  if (v === "datos" && !puede('verDatosPersonales')) {
-    return verVista("trat");
-  }
-  if (v === "pagos" && !puede('verPagosRealizados')) {
-    return verVista("trat");
-  }
-
-  $("tabDatos").classList.toggle("on", v === "datos" && !$("tabDatos").hidden);
+  $("tabDatos").classList.toggle("on", v === "datos");
   $("tabTrat").classList.toggle("on", v === "trat");
-  $("tabPagos").classList.toggle("on", v === "pagos" && !$("tabPagos").hidden);
-
+  $("tabPagos").classList.toggle("on", v === "pagos");
   if (v !== "datos" && !pid) return mostrar("Guarde el paciente primero para ver esta sección.");
   if (v === "trat") cargarTrat();
   if (v === "pagos") cargarPagos();
@@ -1115,47 +1102,20 @@ async function cargarOdontograma(){
 async function iniciar(){
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) { location.href = "index.html"; return; }
-
-  // 1. Obtener usuario y rol lo antes posible
-  const { data: usuario } = await supabase
-    .from("usuarios")
-    .select("id2, rol")
-    .eq("id", session.user.id)
-    .maybeSingle();
-
-  setRol(usuario?.rol);
-  uid = usuario?.id2 ?? null;
-
+  uid = await usuarioActual();
   construirOdo();
+  if (!pacienteId) return mostrar("Falta el paciente. Abra esta página desde la agenda.");
 
-  if (!pacienteId) {
-    return mostrar("Falta el paciente. Abra esta página desde la agenda.");
-  }
-
-  // 2. Cargar catálogos en paralelo
   const [{ data: prs }, { data: cats }] = await Promise.all([
-    supabase.from("prestaciones")
-      .select("id, nombre, precio_base, categoria_id")
-      .eq("activo", true)
-      .order("nombre"),
-    supabase.from("categorias_prestaciones")
-      .select("id, nombre")
-      .eq("activo", true)
-      .order("nombre")
-  ]);
-
-  categorias = cats || [];
-  prests = prs || [];
-  renderDD();
-
-  // 3. Cargar datos del paciente (dependen de pacienteId y, en algunos casos, de uid)
-  await Promise.all([
+    supabase.from("prestaciones").select("id, nombre, precio_base, categoria_id").eq("activo", true).order("nombre"),
+    supabase.from("categorias_prestaciones").select("id, nombre").eq("activo", true).order("nombre"),
     cargarOdontograma(),
     cargarCitas(),
     cargarUltimo()
   ]);
-
-  cargarDeudaPaciente();
+  categorias = cats || [];
+  prests = prs || [];
+  renderDD();
 }
 
 async function cargarCitas(){
@@ -1240,7 +1200,6 @@ async function cargarDetalle(){
 }
 
 function render(){
-  $("p_pagos").hidden = !puede('verPagosRealizados');
   if (!pres) {
     $("p_numero").textContent = ""; $("p_total").textContent = soles(0);
     $("p_det").innerHTML = ""; $("p_pagos_t").innerHTML = ""; $("p_nPrest").textContent = "0"; $("p_sumaPrest").textContent = soles(0);
@@ -1281,7 +1240,7 @@ function render(){
       <td><span class="pz">${esc(pz(d.pieza)) || "—"}</span></td>
       <td>${esc(d.descripcion)}</td>
       <td class="r">${soles(d.subtotal)}</td>
-      <td class="r">${d.realizada && saldo > 0.005 ? `<span style="white-space:nowrap"><input type="checkbox" data-sel="${d.id}" ${marcada ? "checked" : ""} style="width:auto;height:auto"> <span class="saldo-btn" data-aplicar="${d.id}" ${!puede('asignarAbonoLibre') ? 'disabled' : ''} title="Aplicar saldo a favor">${soles(saldo)}</span></span>` : ""}</td>
+      <td class="r">${d.realizada && saldo > 0.005 ? `<span style="white-space:nowrap"><input type="checkbox" data-sel="${d.id}" ${marcada ? "checked" : ""} style="width:auto;height:auto"> <span class="saldo-btn" data-aplicar="${d.id}" title="Aplicar saldo a favor">${soles(saldo)}</span></span>` : ""}</td>
       <td class="r">${soles(d.descuento)}</td>
       <td><button class="btn sm" data-del="${d.id}">✕</button></td></tr>`;
   }).join("")
@@ -1329,22 +1288,16 @@ $("p_det").addEventListener("click", async (e) => {
   const chk = e.target.closest("[data-real]");
   if (chk) {
     const nuevo = chk.dataset.val !== "1";
-    // Doctor puede marcar (true), pero no desmarcar (false)
-    if (!nuevo && !puede('desmarcarRealizada')) return;
-    // Asistente no puede marcar (true)
-    if (nuevo && !puede('marcarRealizada')) return;
     if (!nuevo) selSaldo.delete(chk.dataset.real);
     const { error } = nuevo
       ? await supabase.from("presupuesto_detalles").update({ realizada: true }).eq("id", chk.dataset.real)
       : await supabase.rpc("desmarcar_realizada", { p_detalle: Number(chk.dataset.real), p_usuario: await usuarioActual() });
     if (error) return mostrarError(error);
+    invalidarCacheTrat();
     return cargarDetalle();
   }
   const apl = e.target.closest("[data-aplicar]");
-  if (apl) {
-    if (!puede('asignarAbonoLibre')) return;
-    return abrirAplicarSaldo(apl.dataset.aplicar);
-  }
+  if (apl) return abrirAplicarSaldo(apl.dataset.aplicar);
   const b = e.target.closest("[data-del]"); if (!b) return;
   if (!confirm("¿Eliminar esta prestación? Si tiene pagos asignados, esos montos volverán al saldo a favor del paciente.")) return;
   selSaldo.delete(b.dataset.del);
@@ -1537,11 +1490,12 @@ $("btnRecibirPago").onclick = async () => {
 };
 
 // ---------- Inicio ----------
-cargarPaciente().then(() => {
+Promise.all([usuarioActual(), cargarPaciente()]).then(() => {
   const t = new URLSearchParams(location.search).get("tab");   // ej: pacientes.html?id=...&tab=trat
   const pr = new URLSearchParams(location.search).get("presupuesto");
   if (pr) verPresupuesto(pr);
   else if (t === "trat" || t === "pagos") verVista(t);
+  else verVista("datos");
 });
 </script>
 </body>
