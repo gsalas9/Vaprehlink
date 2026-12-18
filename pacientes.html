@@ -634,9 +634,16 @@ function verVista(v){
   $("vCitas").hidden = true;
   $("vTrat").hidden = v !== "trat";
   $("vPagos").hidden = v !== "pagos";
-  $("tabDatos").classList.toggle("on", v === "datos");
+
+  $("tabDatos").hidden = !puede('verDatosPersonales');
+  $("tabPagos").hidden = !puede('verPagosRealizados');
+
+  if (v === "datos" && !puede('verDatosPersonales')) return verVista("trat");
+  if (v === "pagos" && !puede('verPagosRealizados')) return verVista("trat");
+
+  $("tabDatos").classList.toggle("on", v === "datos" && !$("tabDatos").hidden);
   $("tabTrat").classList.toggle("on", v === "trat");
-  $("tabPagos").classList.toggle("on", v === "pagos");
+  $("tabPagos").classList.toggle("on", v === "pagos" && !$("tabPagos").hidden);
   if (v !== "datos" && !pid) return mostrar("Guarde el paciente primero para ver esta sección.");
   if (v === "trat") cargarTrat();
   if (v === "pagos") cargarPagos();
@@ -1200,6 +1207,7 @@ async function cargarDetalle(){
 }
 
 function render(){
+  $("p_pagos").hidden = !puede('verPagosRealizados');
   if (!pres) {
     $("p_numero").textContent = ""; $("p_total").textContent = soles(0);
     $("p_det").innerHTML = ""; $("p_pagos_t").innerHTML = ""; $("p_nPrest").textContent = "0"; $("p_sumaPrest").textContent = soles(0);
@@ -1288,6 +1296,8 @@ $("p_det").addEventListener("click", async (e) => {
   const chk = e.target.closest("[data-real]");
   if (chk) {
     const nuevo = chk.dataset.val !== "1";
+    if (!nuevo && !puede('desmarcarRealizada')) return;
+    if (nuevo && !puede('marcarRealizada')) return;
     if (!nuevo) selSaldo.delete(chk.dataset.real);
     const { error } = nuevo
       ? await supabase.from("presupuesto_detalles").update({ realizada: true }).eq("id", chk.dataset.real)
@@ -1297,7 +1307,10 @@ $("p_det").addEventListener("click", async (e) => {
     return cargarDetalle();
   }
   const apl = e.target.closest("[data-aplicar]");
-  if (apl) return abrirAplicarSaldo(apl.dataset.aplicar);
+  if (apl) {
+    if (!puede('asignarAbonoLibre')) return;
+    return abrirAplicarSaldo(apl.dataset.aplicar);
+  }
   const b = e.target.closest("[data-del]"); if (!b) return;
   if (!confirm("¿Eliminar esta prestación? Si tiene pagos asignados, esos montos volverán al saldo a favor del paciente.")) return;
   selSaldo.delete(b.dataset.del);
