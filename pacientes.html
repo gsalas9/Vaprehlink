@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Datos del paciente</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;color:#1f2937;background:#f5f7fa}
@@ -648,8 +647,19 @@ const soles = (n) => "S/." + Number(n || 0).toFixed(2);
 const fechaCorta = (iso) => new Date(iso).toLocaleDateString("es-PE",
   { timeZone: "America/Lima", day: "2-digit", month: "short", year: "numeric" });
 let trat = [], pagosTrat = [], estadoTrat = [];
+let cacheTratData = null;
+let cacheTratPid = null;
+let timerTrat = null;
+const invalidarCacheTrat = () => { cacheTratData = null; cacheTratPid = null; };
 
 async function cargarTrat(){
+  if (cacheTratPid === pid && cacheTratData) {
+    trat = cacheTratData.trat;
+    pagosTrat = cacheTratData.pagos;
+    await cargarSaldos();
+    renderTrat();
+    return;
+  }
   const [{ data, error }, { data: pg }] = await Promise.all([
     supabase.from("presupuestos")
       .select("id, numero, total, estado, created_at, presupuesto_detalles(id, subtotal, realizada), usuarios!usuario_id(nombres, apellidos)")
@@ -659,6 +669,8 @@ async function cargarTrat(){
   if (error) return mostrar("Error: " + error.message);
   trat = data || [];
   pagosTrat = pg || [];
+  cacheTratData = { trat: [...trat], pagos: [...pagosTrat] };
+  cacheTratPid = pid;
   await cargarSaldos();
   renderTrat();
 }
@@ -699,7 +711,10 @@ function renderTrat(){
   $("tratVacio").textContent = lista.length ? "" : "Este paciente no tiene tratamientos.";
 }
 $("filtroTrat").onchange = renderTrat;
-$("buscarTrat").oninput = renderTrat;
+$("buscarTrat").oninput = () => {
+  clearTimeout(timerTrat);
+  timerTrat = setTimeout(renderTrat, 200);
+};
 // Al hacer clic en un tratamiento se abre su presupuesto
 $("listaTrat").addEventListener("click", (e) => {
   const b = e.target.closest("[data-borrar]");
@@ -765,6 +780,7 @@ async function borrarTratamiento(id){
   const { error } = await supabase.from("presupuestos").delete().eq("id", id);
   if (error) return mostrar("Error: " + error.message);
   mostrar("Tratamiento eliminado.", true);
+  invalidarCacheTrat();
   cargarTrat();
 }
 
@@ -795,14 +811,30 @@ $("pagosT").addEventListener("click", async (e) => {
     const { error } = await supabase.from("pagos").delete().eq("id", id);
     if (error) return mostrar("Error: " + error.message);
     mostrar("Pago eliminado.", true);
+    invalidarCacheTrat();
     cargarPagos();
   }
   // Enviar pago, modificar pago y devolución: pendientes de implementar
 });
 
-function generarComprobante(p){
+let _jspdfCargando = null;
+function cargarJsPDF(){
+  if (window.jspdf) return Promise.resolve(window.jspdf);
+  if (!_jspdfCargando) {
+    _jspdfCargando = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
+      s.onload = () => resolve(window.jspdf);
+      s.onerror = () => reject(new Error("No se pudo cargar jsPDF"));
+      document.head.appendChild(s);
+    });
+  }
+  return _jspdfCargando;
+}
+
+async function generarComprobante(p){
   if (!p) return;
-  const { jsPDF } = window.jspdf;
+  const { jsPDF } = await cargarJsPDF();
   const doc = new jsPDF();
   const recibio = p.usuarios ? `${p.usuarios.nombres} ${p.usuarios.apellidos}` : "—";
   doc.setFontSize(16); doc.setFont(undefined, "bold"); doc.text("Clínica Vapreh", 20, 22);
@@ -1072,16 +1104,16 @@ async function iniciar(){
   construirOdo();
   if (!pacienteId) return mostrar("Falta el paciente. Abra esta página desde la agenda.");
 
-  const { data: prs } = await supabase.from("prestaciones").select("id, nombre, precio_base, categoria_id").eq("activo", true).order("nombre");
-  const { data: cats } = await supabase.from("categorias_prestaciones").select("id, nombre").eq("activo", true).order("nombre");
+  const [{ data: prs }, { data: cats }] = await Promise.all([
+    supabase.from("prestaciones").select("id, nombre, precio_base, categoria_id").eq("activo", true).order("nombre"),
+    supabase.from("categorias_prestaciones").select("id, nombre").eq("activo", true).order("nombre"),
+    cargarOdontograma(),
+    cargarCitas(),
+    cargarUltimo()
+  ]);
   categorias = cats || [];
   prests = prs || [];
   renderDD();
-
-  await cargarOdontograma();
-  await cargarCitas();
-  await cargarUltimo();
-  cargarDeudaPaciente();
 }
 
 async function cargarCitas(){
@@ -1231,6 +1263,7 @@ async function recalcular(){
   const { error } = await supabase.from("presupuestos").update({ subtotal, total }).eq("id", pres.id);
   if (error) return mostrarError(error);
   pres.subtotal = subtotal; pres.total = total;
+  invalidarCacheTrat();
   render(); cargarDeudaPaciente();
 }
 
@@ -1258,6 +1291,7 @@ $("p_det").addEventListener("click", async (e) => {
       ? await supabase.from("presupuesto_detalles").update({ realizada: true }).eq("id", chk.dataset.real)
       : await supabase.rpc("desmarcar_realizada", { p_detalle: Number(chk.dataset.real), p_usuario: await usuarioActual() });
     if (error) return mostrarError(error);
+    invalidarCacheTrat();
     return cargarDetalle();
   }
   const apl = e.target.closest("[data-aplicar]");
@@ -1337,6 +1371,7 @@ async function registrarPago(e){
 
   e.target.reset();
   selSaldo.clear();
+  invalidarCacheTrat();
   mostrar("Pago registrado." + (resto > 0.005 ? ` Sobrante ${soles(resto)} queda como saldo a favor del paciente.` : ""), true);
   cargarDetalle();
 }
@@ -1373,6 +1408,7 @@ $("apl_si").onclick = async () => {
   $("apl_si").disabled = false;
   if (error) return ($("apl_msg").textContent = "Error: " + error.message);
   $("modalAplic").style.display = "none";
+  invalidarCacheTrat();
   mostrar("Saldo a favor aplicado.", true);
   cargarDetalle();
 };
@@ -1400,6 +1436,7 @@ $("btnNuevoTrat").onclick = async () => {
     fecha_vencimiento: vence, estado: "pendiente", subtotal: 0, descuento: 0, total: 0
   }).select("id").single();
   if (error) return mostrar("Error: " + error.message);
+  invalidarCacheTrat();
   verPresupuesto(data.id);   // abre el tratamiento recién creado
 };
 

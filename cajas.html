@@ -724,10 +724,15 @@ $("modalDetalle").addEventListener("click", (e) => {
   if (e.target.id === "modalDetalle") cerrarModal();
 });
 
+let timerCajas = null;
+const renderCerradasDebounced = () => {
+  clearTimeout(timerCajas);
+  timerCajas = setTimeout(renderCerradas, 150);
+};
 ["fUsuario", "fCierre", "fApertura", "fBuscar"].forEach((id) => {
   const el = $(id);
-  el.oninput = renderCerradas;
-  el.onchange = renderCerradas;
+  el.oninput = renderCerradasDebounced;
+  el.onchange = renderCerradasDebounced;
 });
 
 document.addEventListener("keydown", (e) => {

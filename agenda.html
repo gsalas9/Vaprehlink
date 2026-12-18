@@ -342,6 +342,8 @@ let calMes = fecha.slice(0, 7).split("-").map(Number); // [año, mes]
 let citas = [], presup = {}, uid = null;
 let activos = new Set(Object.keys(ESTADOS));
 let ultimaActividad = Date.now();
+let ultimaListaHtml = null;
+const cacheCitas = new Map();
 
 // ---------- Fecha y calendario ----------
 function mostrarTitulo(){
@@ -385,6 +387,14 @@ const cacheAnios = {};
 async function cargar(){
   if (typeof vista !== "undefined" && vista === "semanal") return cargarSemana().catch(e => { $("error").textContent = "Error: " + e.message; });
   $("error").textContent = "";
+  const clave = fecha + "|" + $("profesional").value;
+  if (cacheCitas.has(clave)) {
+    const entry = cacheCitas.get(clave);
+    citas = [...entry.citas];
+    presup = { ...entry.presup };
+    render();
+    return;
+  }
   try {
     if (fecha.slice(0, 4) === ANIO_ACTUAL) await cargarDeSupabase();
     else await cargarDeR2();
@@ -422,6 +432,9 @@ async function cargarDeSupabase(){
     (pr || []).forEach(p => presup[p.id] = { total: Number(p.total), pagado: 0 });
     (pg || []).forEach(g => { if (presup[g.presupuesto_id]) presup[g.presupuesto_id].pagado += Number(g.monto); });
   }
+
+  const clave = fecha + "|" + $("profesional").value;
+  cacheCitas.set(clave, { citas: [...citas], presup: { ...presup } });
   render();
 }
 
@@ -499,7 +512,7 @@ function render(){
   citas.forEach(c => porPaciente[c.paciente_id] = (porPaciente[c.paciente_id] || 0) + 1);
   const filas = citas.filter(c => activos.has(c.estado));
 
-  $("lista").innerHTML = filas.map(c => {
+  const htmlLista = filas.map(c => {
     const e = ESTADOS[c.estado] || ESTADOS.programada;
     const s = situacion(c);
     const pac = c.pacientes;
@@ -527,6 +540,10 @@ function render(){
       <div>${c.origen === "r2" ? "" : `<a class="ic" href="pacientes.html?id=${c.paciente_id}&tab=trat" title="Ver presupuesto">📍</a>`}</div>
     </div>`;
   }).join("");
+  if (ultimaListaHtml !== htmlLista) {
+    $("lista").innerHTML = htmlLista;
+    ultimaListaHtml = htmlLista;
+  }
   $("vacio").style.display = filas.length ? "none" : "block";
 }
 
@@ -590,6 +607,7 @@ $("lista").addEventListener("change", async (e) => {
     cita_id: id, usuario_id: uid, accion: "actualizacion",
     campo_modificado: "estado", valor_anterior: anterior, valor_nuevo: nuevo
   });
+  cacheCitas.clear();
   cargar();
 });
 
@@ -599,7 +617,7 @@ supabase.channel("citas-agenda").on("postgres_changes",
   { event: "*", schema: "public", table: "citas" }, () => {
     if (drag || document.querySelector(".modal.abierto")) return;   // no recargar con ventanas o arrastres abiertos
     clearTimeout(recargaPend);
-    recargaPend = setTimeout(() => cargar(), 300);
+    recargaPend = setTimeout(() => { cacheCitas.clear(); cargar(); }, 300);
   }).subscribe();
 
 // ---------- Vista semanal ----------
@@ -707,6 +725,7 @@ async function cambiarEstado(id, anterior, nuevo){
   if (error) { alert("No se pudo cambiar el estado: " + error.message); return cargar(); }
   await supabase.from("citas_historial").insert({ cita_id: id, usuario_id: uid, accion: "actualizacion",
     campo_modificado: "estado", valor_anterior: anterior, valor_nuevo: nuevo });
+  cacheCitas.clear();
   cargar();
 }
 
@@ -802,6 +821,7 @@ $("confSi").onclick = async () => {
   if (error) alert(error.code === "23P01" ? "Ese horario ya fue tomado por otra cita." : "No se pudo cambiar el horario: " + error.message);
   else await supabase.from("citas_historial").insert({ cita_id: p.d.c.id, usuario_id: uid, accion: "actualizacion",
     campo_modificado: "horario", valor_anterior: `${hm(p.d.a)}-${hm(p.d.b)}`, valor_nuevo: `${hm(p.d.na)}-${hm(p.d.nb)}` });
+  cacheCitas.clear();
   cargar();
 };
 
@@ -1024,6 +1044,7 @@ $("etapa2").addEventListener("submit", async (e) => {
     cerrarModal();
     fecha = wiz.dia;
     calMes = fecha.slice(0, 7).split("-").map(Number);
+    cacheCitas.clear();
     mostrarTitulo(); renderCal(); cargar();
   } catch (err) {
     msg("Error: " + (err.message ?? err));
