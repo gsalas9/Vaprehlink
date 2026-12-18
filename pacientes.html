@@ -241,6 +241,7 @@ th{color:#6b7280;font-size:12px}
 .ab-disp{background:#dcfce7;color:#166534;border-radius:6px;padding:8px 12px;margin-bottom:10px}
 .ab-caja input{height:32px;border:1px solid #d1d5db;border-radius:6px;padding:0 8px;font-size:13px}
 .abono-verde{display:inline-block;background:#dcfce7;color:#166534;font-size:12px;font-weight:600;padding:4px 8px;border-radius:5px;cursor:pointer}
+#p_favorBox{background:#dcfce7;color:#166534}
 </style>
 </head>
 <body>
@@ -370,6 +371,7 @@ th{color:#6b7280;font-size:12px}
       <div class="fila"><span>Abonado</span><span id="p_abonado">S/.0.00</span></div>
       <div class="fila"><b>Saldo por abonar</b><b id="p_saldo">S/.0.00</b></div>
       <div class="deuda-p" id="p_deudaBox" hidden><span id="p_deudaTit">Deuda</span><b id="p_deudaVal">S/.0.00</b></div>
+      <div class="deuda-p" id="p_favorBox" hidden><span>Abono libre</span><b id="p_favorVal">S/.0.00</b></div>
     </div>
 
     <div class="card">
@@ -1178,10 +1180,12 @@ function render(){
   // Deuda: saldo pendiente de prestaciones realizadas. Si no hay deuda, saldo a favor del paciente.
   const pendiente = detalles.filter(d => d.realizada).reduce((s,d) => s + Math.max(0, Number(d.subtotal) - (pagadoPor[d.id] || 0)), 0);
   const conDeuda = pendiente > 0.005;
-  $("p_deudaBox").hidden = !conDeuda && favorActual <= 0.005;
-  $("p_deudaBox").className = "deuda-p " + (conDeuda ? "rojo-p" : "verde-p");
-  $("p_deudaTit").textContent = conDeuda ? "Deuda" : "Saldo a favor";
-  $("p_deudaVal").textContent = soles(conDeuda ? pendiente : favorActual);
+  $("p_deudaBox").hidden = !conDeuda;
+  $("p_deudaBox").className = "deuda-p rojo-p";
+  $("p_deudaTit").textContent = "Deuda";
+  $("p_deudaVal").textContent = soles(pendiente);
+  $("p_favorBox").hidden = favorActual <= 0.005;
+  $("p_favorVal").textContent = soles(favorActual);
   $("p_estado").value = pres.estado ?? "pendiente";
   $("p_vence").textContent = pres.fecha_vencimiento ?? "—";
   $("p_obs").value = pres.observaciones ?? "";
