@@ -1240,6 +1240,7 @@ async function cargarDetalle(){
 }
 
 function render(){
+  $("p_pagos").hidden = !puede('verPagosRealizados');
   if (!pres) {
     $("p_numero").textContent = ""; $("p_total").textContent = soles(0);
     $("p_det").innerHTML = ""; $("p_pagos_t").innerHTML = ""; $("p_nPrest").textContent = "0"; $("p_sumaPrest").textContent = soles(0);
@@ -1280,7 +1281,7 @@ function render(){
       <td><span class="pz">${esc(pz(d.pieza)) || "—"}</span></td>
       <td>${esc(d.descripcion)}</td>
       <td class="r">${soles(d.subtotal)}</td>
-      <td class="r">${d.realizada && saldo > 0.005 ? `<span style="white-space:nowrap"><input type="checkbox" data-sel="${d.id}" ${marcada ? "checked" : ""} style="width:auto;height:auto"> <span class="saldo-btn" data-aplicar="${d.id}" title="Aplicar saldo a favor">${soles(saldo)}</span></span>` : ""}</td>
+      <td class="r">${d.realizada && saldo > 0.005 ? `<span style="white-space:nowrap"><input type="checkbox" data-sel="${d.id}" ${marcada ? "checked" : ""} style="width:auto;height:auto"> <span class="saldo-btn" data-aplicar="${d.id}" ${!puede('asignarAbonoLibre') ? 'disabled' : ''} title="Aplicar saldo a favor">${soles(saldo)}</span></span>` : ""}</td>
       <td class="r">${soles(d.descuento)}</td>
       <td><button class="btn sm" data-del="${d.id}">✕</button></td></tr>`;
   }).join("")
@@ -1328,16 +1329,22 @@ $("p_det").addEventListener("click", async (e) => {
   const chk = e.target.closest("[data-real]");
   if (chk) {
     const nuevo = chk.dataset.val !== "1";
+    // Doctor puede marcar (true), pero no desmarcar (false)
+    if (!nuevo && !puede('desmarcarRealizada')) return;
+    // Asistente no puede marcar (true)
+    if (nuevo && !puede('marcarRealizada')) return;
     if (!nuevo) selSaldo.delete(chk.dataset.real);
     const { error } = nuevo
       ? await supabase.from("presupuesto_detalles").update({ realizada: true }).eq("id", chk.dataset.real)
       : await supabase.rpc("desmarcar_realizada", { p_detalle: Number(chk.dataset.real), p_usuario: await usuarioActual() });
     if (error) return mostrarError(error);
-    invalidarCacheTrat();
     return cargarDetalle();
   }
   const apl = e.target.closest("[data-aplicar]");
-  if (apl) return abrirAplicarSaldo(apl.dataset.aplicar);
+  if (apl) {
+    if (!puede('asignarAbonoLibre')) return;
+    return abrirAplicarSaldo(apl.dataset.aplicar);
+  }
   const b = e.target.closest("[data-del]"); if (!b) return;
   if (!confirm("¿Eliminar esta prestación? Si tiene pagos asignados, esos montos volverán al saldo a favor del paciente.")) return;
   selSaldo.delete(b.dataset.del);
