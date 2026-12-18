@@ -313,6 +313,7 @@ select{width:100%;height:34px;border:1px solid #d1d5db;border-radius:6px;padding
 
 <script type="module">
 import { supabase } from "./js/supabase.js";
+import { setRol, esDoctor } from "./js/roles.js";
 
 const ZONA = "America/Lima";
 const ESTADOS = {
@@ -339,7 +340,7 @@ const sumaDias = (ymd, n) => aYMD(new Date(new Date(`${ymd}T12:00:00-05:00`).get
 let fecha = aYMD(new Date());
 let hoy = fecha;
 let calMes = fecha.slice(0, 7).split("-").map(Number); // [año, mes]
-let citas = [], presup = {}, uid = null;
+let citas = [], presup = {}, uid = null, miOdoId = "";
 let activos = new Set(Object.keys(ESTADOS));
 let ultimaActividad = Date.now();
 let ultimaListaHtml = null;
@@ -693,8 +694,16 @@ function setVista(v){
   $("btnSem").classList.toggle("on", v === "semanal");
 }
 
-// Botón Semanal: primero elegir profesional
+// Botón Semanal: primero elegir profesional (si es doctor, entra directo a su agenda)
 $("btnSem").onclick = () => {
+  if (esDoctor()) {
+    if (!miOdoId) return alert("Tu usuario no tiene un odontólogo asociado.");
+    semanaOdo = miOdoId;
+    $("profesional").value = semanaOdo;
+    setVista("semanal");
+    cargar();
+    return;
+  }
   $("odoLista").innerHTML = [...$("profesional").options].filter(o => o.value)
     .map(o => `<div class="pac-item" data-o="${o.value}">${esc(o.textContent)}</div>`).join("");
   $("modalOdo").classList.add("abierto");
@@ -758,7 +767,10 @@ function abrirAgendarDesde(dia, hr){
 $("semana").addEventListener("click", (e) => {
   if (ignorarClick) return;
   const sl = e.target.closest(".sl");
-  if (sl && !sl.classList.contains("almuerzo")) return abrirAgendarDesde(sl.dataset.d, sl.dataset.h);
+  if (sl && !sl.classList.contains("almuerzo")) {
+    if (esDoctor()) return;
+    return abrirAgendarDesde(sl.dataset.d, sl.dataset.h);
+  }
   const b = e.target.closest(".bloque");
   if (b) {
     const c = citasSemana.find(x => String(x.id) === b.dataset.cita);
@@ -829,8 +841,9 @@ $("confSi").onclick = async () => {
 // Id de la tabla usuarios que se usa en las relaciones (id2 int4); id es el uuid de autenticación
 async function usuarioActual(){
   const { data: { session } } = await supabase.auth.getSession();
-  const { data } = await supabase.from("usuarios").select("id2")
+  const { data } = await supabase.from("usuarios").select("id2, rol")
     .eq("id", session?.user?.id ?? "").maybeSingle();
+  setRol(data?.rol);
   return data?.id2 ?? null;
 }
 
@@ -840,9 +853,17 @@ async function iniciar(){
   uid = await usuarioActual();
 
   const { data: ods } = await supabase.from("odontologos")
-    .select("id, nombres, apellidos").eq("activo", true).order("apellidos");
+    .select("id, nombres, apellidos, usuario_id").eq("activo", true).order("apellidos");
   $("profesional").insertAdjacentHTML("beforeend",
     (ods || []).map(o => `<option value="${o.id}">Dr(a). ${esc(o.apellidos)} ${esc(o.nombres)}</option>`).join(""));
+
+  if (esDoctor()) {
+    const mio = (ods || []).find(o => String(o.usuario_id) === String(uid));
+    miOdoId = mio ? String(mio.id) : "";
+    if (miOdoId) $("profesional").value = miOdoId;
+    $("profesional").disabled = true;
+    $("btnAgendar").hidden = true;
+  }
 
   mostrarTitulo();
   renderCal();
