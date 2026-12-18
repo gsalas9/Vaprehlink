@@ -243,6 +243,7 @@ th{color:#6b7280;font-size:12px}
 #p_favorBox{background:#dcfce7;color:#166534}
 #p_det td:nth-child(2){padding-right:4px}
 #p_det td:nth-child(3){padding-left:4px}
+.iconos-tabs .ri .circ{opacity:1;cursor:pointer;width:26px;height:26px;margin:0}
 </style>
 </head>
 <body>
@@ -935,6 +936,11 @@ let tipoOdo = "permanente";
 let selArc = new Set();
 
 // ---------- Odontograma (dibujo anatómico) ----------
+// Números de pieza con punto entre dígitos: 43 -> 4.3 (solo visualización)
+function fmtPieza(n){
+  const t = String(n);
+  return /^\d{2}$/.test(t) ? t[0] + "." + t[1] : t;
+}
 function dienteSVG(n, upper){
   const t=n%10, cx=30, ty=40, by=70, d=6;
   const prim = Math.floor(n/10) >= 5;   // dientes temporales: 5x, 6x, 7x, 8x
@@ -977,7 +983,7 @@ function construirOdo(){
     cols = up.length;
     [up, lo].forEach((arr, idx) => {
       if (idx === 1) h += '<div class="sep"></div>';
-      arr.forEach(n => h += `<div class="tooth"><div class="num" data-n="${n}">${n}</div>${dienteSVG(n, idx===0)}</div>`);
+      arr.forEach(n => h += `<div class="tooth"><div class="num" data-n="${n}">${fmtPieza(n)}</div>${dienteSVG(n, idx===0)}</div>`);
     });
   }
   $("p_odo").style.gridTemplateColumns = `repeat(${cols}, minmax(0,1fr))`;
@@ -1060,7 +1066,7 @@ function pintar(){
   document.querySelectorAll(".num").forEach(el => el.classList.toggle("sel", CARAS.every(f => sel.has(el.dataset.n + "-" + f))));
   const g = {};
   sel.forEach(k => { const [n,f] = k.split("-"); (g[n] ??= []).push(f); });
-  const partes = Object.keys(g).sort((a,b)=>a-b).map(n => `Pieza ${n} (${g[n].sort().join(", ")})`);
+  const partes = Object.keys(g).sort((a,b)=>a-b).map(n => `Pieza ${fmtPieza(n)} (${g[n].sort().join(", ")})`);
   ARCS.forEach(a => { if (selArc.has(a.k)) partes.push(a.n); });
   $("p_selTxt").textContent = partes.length ? partes.join(" · ") : "Seleccione una cara o el número de una pieza.";
 }
@@ -1165,7 +1171,7 @@ async function cargarCitas(){
 function renderBarra(){
   const atendidas = citas.filter(c => c.estado === "atendida").length;
   const iconos = [
-    ['<span class="circ on" style="margin:0;width:16px;height:16px"></span>', "Evoluciones", atendidas],
+    ['<span class="circ on"></span>', "Evoluciones", atendidas],
     ["℞", "Recetas", 0],
     ["⚗", "Órdenes médicas", 0],
     ["📄", "Documentos clínicos", nDocs],
@@ -1270,7 +1276,7 @@ function render(){
   $("p_sumaPrest").textContent = soles(realizado);
 
   // Pieza: solo el número; arcadas y sextantes con su nombre completo
-  const pz = (p) => { const m = String(p ?? "").match(/^\s*(\d+)/); return m ? m[1] : String(p ?? "").replace(/\s*\(.*\)\s*$/, "").trim(); };
+  const pz = (p) => { const m = String(p ?? "").match(/^\s*(\d+)/); return m ? fmtPieza(m[1]) : String(p ?? "").replace(/\s*\(.*\)\s*$/, "").trim(); };
   // Prestaciones realizadas al final de la lista
   const ordenados = [...detalles].sort((a, b) => Number(!!a.realizada) - Number(!!b.realizada));
   $("p_det").innerHTML = ordenados.map(d => {
