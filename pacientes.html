@@ -1195,7 +1195,7 @@ async function cargarUltimo(){
   await cargarDetalle();
 }
 
-let categorias = [], catActual = null, prestSel = null, selSaldo = new Set(), pagadoPor = {}, conEvolucion = new Set();
+let categorias = [], catActual = null, prestSel = null, selSaldo = new Set(), pagadoPor = {}, conEvolucion = new Set(), evolMap = {}, evRegistroId = null;
 
 async function cargarAsignaciones(){
   pagadoPor = {};
@@ -1216,11 +1216,13 @@ async function cargarDetalle(){
     supabase.from("pagos").select("*").eq("presupuesto_id", pres.id).order("fecha_pago", { ascending: false }),
     pres.usuario_id ? supabase.from("usuarios").select("nombres, apellidos").eq("id2", pres.usuario_id).maybeSingle()
                     : Promise.resolve({ data: null }),
-    supabase.from("evoluciones").select("detalle_id").eq("presupuesto_id", pres.id)
+    supabase.from("evoluciones").select("id, detalle_id, evolucion").eq("presupuesto_id", pres.id)
   ]);
   detalles = det || [];
   pagos = pg || [];
-  conEvolucion = new Set((evs || []).map(e => e.detalle_id).filter(Boolean));
+  evolMap = {};
+  (evs || []).forEach(e => { if (e.detalle_id) (evolMap[e.detalle_id] ??= []).push(e); });
+  conEvolucion = new Set((evs || []).filter(e => e.detalle_id && (e.evolucion || "").trim()).map(e => e.detalle_id));
   await cargarAsignaciones();
   await cargarSaldos();
   $("p_profesional").textContent = us ? `Dr(a). ${us.nombres} ${us.apellidos}` : "—";
@@ -1326,9 +1328,12 @@ $("p_det").addEventListener("click", async (e) => {
       ? await supabase.from("presupuesto_detalles").update({ realizada: true, realizado_por: await usuarioActual() }).eq("id", chk.dataset.real)
       : await supabase.rpc("desmarcar_realizada", { p_detalle: Number(chk.dataset.real), p_usuario: await usuarioActual() });
     if (error) return mostrarError(error);
+    const idDet = Number(chk.dataset.real);
+    const errEv = nuevo ? await crearEvolucionVacia(idDet) : await borrarEvolucionesEnBlanco(idDet);
+    if (errEv) return mostrarError(errEv);
     invalidarCacheTrat();
     await cargarDetalle();
-    if (nuevo) abrirEvolucion(Number(chk.dataset.real));
+    if (nuevo) abrirEvolucion(idDet);
     return;
   }
   const apl = e.target.closest("[data-aplicar]");
@@ -1453,10 +1458,31 @@ $("apl_si").onclick = async () => {
   cargarDetalle();
 };
 
+// Crea el registro de evolución al marcar realizada (aunque quede en blanco)
+async function crearEvolucionVacia(detalleId){
+  const { error } = await supabase.from("evoluciones").insert({
+    paciente_id: Number(pacienteId), presupuesto_id: pres?.id ?? null, detalle_id: detalleId,
+    usuario_id: await usuarioActual(),
+    fecha_evolucion: new Date().toLocaleDateString("en-CA", { timeZone: "America/Lima" }),
+    evolucion: ""
+  });
+  return error || null;
+}
+// Al desmarcar, borra solo los registros de evolución sin texto de esa prestación
+async function borrarEvolucionesEnBlanco(detalleId){
+  const { data, error } = await supabase.from("evoluciones").select("id, evolucion").eq("detalle_id", detalleId);
+  if (error) return error;
+  const ids = (data || []).filter(x => !(x.evolucion || "").trim()).map(x => x.id);
+  if (!ids.length) return null;
+  const { error: e2 } = await supabase.from("evoluciones").delete().in("id", ids);
+  return e2 || null;
+}
+
 // ---------- Nueva evolución al marcar realizada ----------
 let evDetalleId = null, _profsCargados = false;
 async function abrirEvolucion(detalleId){
   evDetalleId = detalleId;
+  evRegistroId = ((evolMap[detalleId] || []).find(e => !(e.evolucion || "").trim()) || {}).id ?? null;
   $("ev_pac").textContent = "Paciente " + $("nm").textContent;
   $("ev_fecha").value = new Date().toLocaleDateString("en-CA", { timeZone: "America/Lima" });
   $("ev_txt").value = "";
@@ -1472,28 +1498,23 @@ async function abrirEvolucion(detalleId){
   $("modalEvol").classList.add("abierto");
   $("ev_txt").focus();
 }
-const cerrarEvolucion = () => { $("modalEvol").classList.remove("abierto"); evDetalleId = null; };
+const cerrarEvolucion = () => { $("modalEvol").classList.remove("abierto"); evDetalleId = null; evRegistroId = null; };
 $("ev_cerrar").onclick = cerrarEvolucion;
 $("ev_cancelar").onclick = cerrarEvolucion;
 $("ev_guardar").onclick = async () => {
   const txt = $("ev_txt").value.trim();
-  if (!txt) return cerrarEvolucion();
   const uId = Number($("ev_prof").value) || await usuarioActual();
+  const fecha = $("ev_fecha").value || new Date().toLocaleDateString("en-CA", { timeZone: "America/Lima" });
   $("ev_guardar").disabled = true;
-  const { error: eEv } = await supabase.from("evoluciones").insert({
-    paciente_id: Number(pacienteId),
-    presupuesto_id: pres?.id ?? null,
-    detalle_id: evDetalleId,
-    usuario_id: uId,
-    fecha_evolucion: $("ev_fecha").value || new Date().toLocaleDateString("en-CA", { timeZone: "America/Lima" }),
-    evolucion: txt
-  });
+  const res = evRegistroId
+    ? await supabase.from("evoluciones").update({ evolucion: txt, usuario_id: uId, fecha_evolucion: fecha }).eq("id", evRegistroId)
+    : await supabase.from("evoluciones").insert({ paciente_id: Number(pacienteId), presupuesto_id: pres?.id ?? null,
+        detalle_id: evDetalleId, usuario_id: uId, fecha_evolucion: fecha, evolucion: txt });
   $("ev_guardar").disabled = false;
-  if (eEv) return ($("ev_msg").textContent = "Error: " + eEv.message);
-  conEvolucion.add(evDetalleId);
+  if (res.error) return ($("ev_msg").textContent = "Error: " + res.error.message);
   cerrarEvolucion();
+  await cargarDetalle();
   mostrar("Evolución guardada.", true);
-  render();
 };
 
 // ---------- Estado, comentario y nuevo presupuesto ----------
