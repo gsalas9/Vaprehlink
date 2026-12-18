@@ -633,9 +633,23 @@ function verVista(v){
   $("vCitas").hidden = true;
   $("vTrat").hidden = v !== "trat";
   $("vPagos").hidden = v !== "pagos";
-  $("tabDatos").classList.toggle("on", v === "datos");
+
+  // Ocultar pestañas según rol
+  $("tabDatos").hidden = !puede('verDatosPersonales');
+  $("tabPagos").hidden = !puede('verPagosRealizados');
+
+  // Si intenta entrar a una pestaña prohibida, redirigir a Tratamientos
+  if (v === "datos" && !puede('verDatosPersonales')) {
+    return verVista("trat");
+  }
+  if (v === "pagos" && !puede('verPagosRealizados')) {
+    return verVista("trat");
+  }
+
+  $("tabDatos").classList.toggle("on", v === "datos" && !$("tabDatos").hidden);
   $("tabTrat").classList.toggle("on", v === "trat");
-  $("tabPagos").classList.toggle("on", v === "pagos");
+  $("tabPagos").classList.toggle("on", v === "pagos" && !$("tabPagos").hidden);
+
   if (v !== "datos" && !pid) return mostrar("Guarde el paciente primero para ver esta sección.");
   if (v === "trat") cargarTrat();
   if (v === "pagos") cargarPagos();
