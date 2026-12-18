@@ -1100,20 +1100,47 @@ async function cargarOdontograma(){
 async function iniciar(){
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) { location.href = "index.html"; return; }
-  uid = await usuarioActual();
-  construirOdo();
-  if (!pacienteId) return mostrar("Falta el paciente. Abra esta página desde la agenda.");
 
+  // 1. Obtener usuario y rol lo antes posible
+  const { data: usuario } = await supabase
+    .from("usuarios")
+    .select("id2, rol")
+    .eq("id", session.user.id)
+    .maybeSingle();
+
+  setRol(usuario?.rol);
+  uid = usuario?.id2 ?? null;
+
+  construirOdo();
+
+  if (!pacienteId) {
+    return mostrar("Falta el paciente. Abra esta página desde la agenda.");
+  }
+
+  // 2. Cargar catálogos en paralelo
   const [{ data: prs }, { data: cats }] = await Promise.all([
-    supabase.from("prestaciones").select("id, nombre, precio_base, categoria_id").eq("activo", true).order("nombre"),
-    supabase.from("categorias_prestaciones").select("id, nombre").eq("activo", true).order("nombre"),
+    supabase.from("prestaciones")
+      .select("id, nombre, precio_base, categoria_id")
+      .eq("activo", true)
+      .order("nombre"),
+    supabase.from("categorias_prestaciones")
+      .select("id, nombre")
+      .eq("activo", true)
+      .order("nombre")
+  ]);
+
+  categorias = cats || [];
+  prests = prs || [];
+  renderDD();
+
+  // 3. Cargar datos del paciente (dependen de pacienteId y, en algunos casos, de uid)
+  await Promise.all([
     cargarOdontograma(),
     cargarCitas(),
     cargarUltimo()
   ]);
-  categorias = cats || [];
-  prests = prs || [];
-  renderDD();
+
+  cargarDeudaPaciente();
 }
 
 async function cargarCitas(){
