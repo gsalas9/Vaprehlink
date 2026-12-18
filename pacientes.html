@@ -1210,6 +1210,10 @@ async function cargarAsignaciones(){
   (apl || []).forEach(m => pagadoPor[m.detalle_id] = (pagadoPor[m.detalle_id] || 0) + Number(m.monto));
 }
 
+// Punto rojo: solo prestaciones realizadas después del 17/12/2026 con evolución vacía
+let fechaRealMap = {};
+const puntoRojo = (id) => !!fechaRealMap[id] && fechaRealMap[id] > "2026-12-17";
+
 async function cargarDetalle(){
   const [{ data: det }, { data: pg }, { data: us }, { data: evs }] = await Promise.all([
     supabase.from("presupuesto_detalles").select("*").eq("presupuesto_id", pres.id),
@@ -1223,6 +1227,12 @@ async function cargarDetalle(){
   evolMap = {};
   (evs || []).forEach(e => { if (e.detalle_id) (evolMap[e.detalle_id] ??= []).push(e); });
   conEvolucion = new Set((evs || []).filter(e => e.detalle_id && (e.evolucion || "").trim()).map(e => e.detalle_id));
+  // Fecha de realización (columna fecha_realizacion), en fecha local de Lima
+  fechaRealMap = {};
+  (det || []).forEach(d => {
+    if (d.realizada && d.fecha_realizacion)
+      fechaRealMap[d.id] = new Date(d.fecha_realizacion).toLocaleDateString("en-CA", { timeZone: "America/Lima" });
+  });
   await cargarAsignaciones();
   await cargarSaldos();
   $("p_profesional").textContent = us ? `Dr(a). ${us.nombres} ${us.apellidos}` : "—";
@@ -1267,7 +1277,7 @@ function render(){
     const saldo = Math.max(0, Number(d.subtotal) - (pagadoPor[d.id] || 0));
     const marcada = selSaldo.has(String(d.id));
     return `<tr style="${marcada ? "background:#e0f2fe" : ""}">
-      <td style="width:28px;white-space:nowrap"><span class="circ ${d.realizada ? "on" : ""}" data-real="${d.id}" data-val="${d.realizada ? 1 : 0}" title="Marcar como realizada"></span>${d.realizada && !conEvolucion.has(d.id) ? `<span data-ev="${d.id}" title="Sin evolución" style="color:#dc2626;font-size:12px;cursor:pointer;vertical-align:middle">●</span>` : ""}</td>
+      <td style="width:28px;white-space:nowrap"><span class="circ ${d.realizada ? "on" : ""}" data-real="${d.id}" data-val="${d.realizada ? 1 : 0}" title="Marcar como realizada"></span>${d.realizada && !conEvolucion.has(d.id) && puntoRojo(d.id) ? `<span data-ev="${d.id}" title="Sin evolución" style="color:#dc2626;font-size:20px;cursor:pointer;vertical-align:middle">●</span>` : ""}</td>
       <td><span class="pz">${esc(pz(d.pieza)) || "—"}</span></td>
       <td>${esc(d.descripcion)}</td>
       <td class="r">${soles(d.subtotal)}</td>
@@ -1477,6 +1487,12 @@ async function borrarEvolucionesEnBlanco(detalleId){
   const { error: e2 } = await supabase.from("evoluciones").delete().in("id", ids);
   return e2 || null;
 }
+
+// Círculo verde del encabezado: nueva evolución sin prestación asociada
+document.getElementById("iconosTabs").addEventListener("click", (e) => {
+  const b = e.target.closest(".ri");
+  if (b && b.title === "Evoluciones") abrirEvolucion(null);
+});
 
 // ---------- Nueva evolución al marcar realizada ----------
 let evDetalleId = null, _profsCargados = false;
