@@ -395,7 +395,7 @@ async function cargarDeSupabase(){
   let q = supabase.from("citas")
     .select(`id, paciente_id, odontologo_id, presupuesto_id, fecha_hora_inicio, fecha_hora_fin, estado,
              pacientes(nombres, apellidos, tipo_documento, numero_documento, celular),
-             odontologos(nombres, apellidos),
+             odontologos:usuarios!odontologo_id(nombres, apellidos),
              actualizado:usuarios!actualizado_por(nombres, apellidos)`)
     .gte("fecha_hora_inicio", inicio.toISOString())
     .lt("fecha_hora_inicio", fin.toISOString())
@@ -618,7 +618,7 @@ async function cargarSemana(){
   const ini = lunesDe(fecha), fin = sumaDias(ini, 5);
   const { data, error } = await supabase.from("citas")
     .select(`id, paciente_id, odontologo_id, fecha_hora_inicio, fecha_hora_fin, estado,
-             pacientes(nombres, apellidos, celular), odontologos(nombres, apellidos)`)
+             pacientes(nombres, apellidos, celular), odontologos:usuarios!odontologo_id(nombres, apellidos)`)
     .eq("odontologo_id", semanaOdo)
     .gte("fecha_hora_inicio", `${ini}T00:00:00-05:00`)
     .lt("fecha_hora_inicio", `${fin}T23:59:59-05:00`)
@@ -814,10 +814,10 @@ async function iniciar(){
   if (!session) { location.href = "index.html"; return; }
   uid = await usuarioActual();
 
-  const { data: ods } = await supabase.from("odontologos")
-    .select("id, nombres, apellidos").eq("activo", true).order("apellidos");
+  const { data: ods } = await supabase.from("usuarios")
+    .select("id2, nombres, apellidos").eq("odontologo", true).order("apellidos");
   $("profesional").insertAdjacentHTML("beforeend",
-    (ods || []).map(o => `<option value="${o.id}">Dr(a). ${esc(o.apellidos)} ${esc(o.nombres)}</option>`).join(""));
+    (ods || []).map(o => `<option value="${o.id2}">Dr(a). ${esc(o.apellidos)} ${esc(o.nombres)}</option>`).join(""));
 
   mostrarTitulo();
   renderCal();

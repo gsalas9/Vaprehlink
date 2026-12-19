@@ -634,7 +634,7 @@ document.querySelectorAll(".side .it").forEach(it => it.onclick = async () => {
 async function cargarCitas(){
   if (!pid) { $("citasT").innerHTML = ""; $("citasVacio").textContent = "Guarde el paciente para ver sus citas."; return; }
   const { data, error } = await supabase.from("citas")
-    .select("fecha_hora_inicio, estado, odontologos(nombres, apellidos)")
+    .select("fecha_hora_inicio, estado, odontologos:usuarios!odontologo_id(nombres, apellidos)")
     .eq("paciente_id", pid).order("fecha_hora_inicio", { ascending: false });
   if (error) return mostrar("Error: " + error.message);
   const f = (iso, o) => new Date(iso).toLocaleString("es-PE", { timeZone: "America/Lima", ...o });
@@ -1160,7 +1160,7 @@ async function iniciar(){
 
 async function cargarCitas(){
   const { data } = await supabase.from("citas")
-    .select("id, fecha_hora_inicio, fecha_hora_fin, estado, odontologos(apellidos)")
+    .select("id, fecha_hora_inicio, fecha_hora_fin, estado, odontologos:usuarios!odontologo_id(apellidos)")
     .eq("paciente_id", pacienteId).order("fecha_hora_inicio", { ascending: false }).limit(5);
   citas = data || [];
   $("p_citas").innerHTML = citas.length ? citas.map(c => {
