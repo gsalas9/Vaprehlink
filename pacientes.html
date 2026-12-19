@@ -1434,7 +1434,7 @@ function render(){
       <td class="r">${celdaDescuento(d)}</td>
       <td class="r">${soles(d.subtotal)}</td>
       <td class="r">${d.realizada && saldo > 0.005 ? `<span style="white-space:nowrap"><input type="checkbox" data-sel="${d.id}" ${marcada ? "checked" : ""} style="width:auto;height:auto"> <span class="saldo-btn" data-aplicar="${d.id}" title="Aplicar saldo a favor">${soles(saldo)}</span></span>` : ""}</td>
-      <td><button class="btn sm" data-del="${d.id}">✕</button></td></tr>`;
+      <td><button class="btn sm" data-del="${d.id}" ${d.realizada ? "disabled" : ""} title="${d.realizada ? "No se puede eliminar una prestación realizada" : "Eliminar prestación"}">✕</button></td></tr>`;
   }).join("")
     + (ordenados.length ? filaTotales(ordenados) : '<tr><td colspan="8" style="color:#6b7280">Sin prestaciones</td></tr>');
 
@@ -1507,6 +1507,8 @@ $("p_det").addEventListener("click", async (e) => {
     return abrirAplicarSaldo(apl.dataset.aplicar);
   }
   const b = e.target.closest("[data-del]"); if (!b) return;
+  const detEliminar = detalles.find(x => String(x.id) === String(b.dataset.del));
+  if (detEliminar && detEliminar.realizada) return alert("No se puede eliminar una prestación realizada.");
   if (!confirm("¿Eliminar esta prestación? Si tiene pagos asignados, esos montos volverán al saldo a favor del paciente.")) return;
   selSaldo.delete(b.dataset.del);
   const { error } = await supabase.from("presupuesto_detalles").delete().eq("id", b.dataset.del);
