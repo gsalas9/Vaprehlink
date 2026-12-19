@@ -167,12 +167,9 @@ select{width:100%;height:34px;border:1px solid #d1d5db;border-radius:6px;padding
         <div class="sub" id="contador">0 citas</div>
       </div>
       <span class="sp"></span>
-      <button class="btn" id="btnBuscar">🔍 Buscar</button>
-      <button class="btn" id="btnHoy">Hoy</button>
       <div class="seg">
         <button class="on" id="btnDia">Diaria</button>
         <button id="btnSem">Semanal</button>
-        <button title="Próximamente">Global</button>
       </div>
       <button class="btn azul" id="btnAgendar">+ Agendar</button>
     </div>
@@ -371,11 +368,9 @@ $("cal").addEventListener("click", (e) => {
 function moverDia(n){ fecha = sumaDias(fecha, n); calMes = fecha.slice(0,7).split("-").map(Number); mostrarTitulo(); renderCal(); cargar(); }
 $("prev").onclick = () => moverDia(-1);
 $("next").onclick = () => moverDia(1);
-$("btnHoy").onclick = () => { fecha = hoy; calMes = hoy.slice(0,7).split("-").map(Number); mostrarTitulo(); renderCal(); cargar(); };
 $("calPrev").onclick = () => { calMes = calMes[1] === 1 ? [calMes[0]-1, 12] : [calMes[0], calMes[1]-1]; renderCal(); };
 $("calNext").onclick = () => { calMes = calMes[1] === 12 ? [calMes[0]+1, 1] : [calMes[0], calMes[1]+1]; renderCal(); };
 $("btnSide").onclick = () => $("side").classList.toggle("oculto");
-$("btnBuscar").onclick = () => $("hdrBuscar")?.focus();
 
 // ---------- Carga de datos ----------
 const ANIO_ACTUAL = aYMD(new Date()).slice(0, 4);
@@ -524,7 +519,7 @@ function render(){
         <div class="resp">${esc(quien)}</div>
       </div>
       <div><span class="sit ${s.c}">${s.t}</span></div>
-      <div>${c.origen === "r2" ? "" : `<a class="ic" href="pacientes.html?id=${c.paciente_id}&tab=trat" title="Ver presupuesto">📍</a>`}</div>
+      <div></div>
     </div>`;
   }).join("");
   $("vacio").style.display = filas.length ? "none" : "block";
