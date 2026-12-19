@@ -438,7 +438,7 @@ th{color:#6b7280;font-size:12px}
         <b id="p_sumaPrest">S/.0.00</b>
       </div>
       <table>
-        <thead><tr><th style="width:28px"></th><th>Pieza</th><th>Prestación</th><th class="r">Precio</th><th class="r">Saldo</th><th class="r">Dscto</th><th></th></tr></thead>
+        <thead><tr><th style="width:28px"></th><th>Pieza</th><th>Prestación</th><th class="r">Precio</th><th class="r">Dscto</th><th class="r">Subtotal</th><th class="r">Saldo</th><th></th></tr></thead>
         <tbody id="p_det"></tbody>
       </table>
     </section>
@@ -1256,6 +1256,71 @@ function editarDescuento(id, el){
   inp.addEventListener("blur", guardar);
 }
 
+// Celda de descuento por prestación (en blanco si es 0; admin puede editarla)
+function celdaDescuento(d){
+  if (Number(d.descuento) > 0.005)
+    return esAdminFlag ? `<span data-desc="${d.id}" title="Editar descuento" style="cursor:pointer;border-bottom:1px dashed #9ca3af">${soles(d.descuento)}</span>` : soles(d.descuento);
+  return esAdminFlag ? `<span data-desc="${d.id}" title="Editar descuento" style="cursor:pointer;display:inline-block;min-width:60px;height:1em"></span>` : "";
+}
+
+// Fila totalizadora al final de la tabla de prestaciones
+function filaTotales(lista){
+  const sum = (k) => lista.reduce((s, d) => s + Number(d[k] || 0), 0);
+  const pre = sum("precio_unitario"), desc = sum("descuento"), sub = sum("subtotal");
+  const saldoT = lista.reduce((s, d) => s + (d.realizada ? Math.max(0, Number(d.subtotal) - (pagadoPor[d.id] || 0)) : 0), 0);
+  // El descuento total es editable (admin) solo si ninguna prestación tiene descuento
+  const celdaDesc = desc > 0.005 ? soles(desc)
+    : (esAdminFlag ? `<span data-tdesc="1" title="Editar descuento total" style="cursor:pointer;display:inline-block;min-width:60px;height:1em"></span>` : "");
+  return `<tr style="font-weight:700;border-top:2px solid #374151">
+    <td></td><td></td><td>Total</td>
+    <td class="r">${soles(pre)}</td>
+    <td class="r">${celdaDesc}</td>
+    <td class="r">${soles(sub)}</td>
+    <td class="r">${saldoT > 0.005 ? soles(saldoT) : ""}</td>
+    <td></td></tr>`;
+}
+
+// Descuento total: se reparte entre las prestaciones en proporción a su precio
+function editarDescuentoTotal(el){
+  const precioTotal = detalles.reduce((s, d) => s + Number(d.precio_unitario), 0);
+  if (precioTotal <= 0) return;
+  const td = el.parentElement;
+  td.innerHTML = `<input type="number" min="0" max="${precioTotal}" step="0.01" value="0"
+    style="width:90px;text-align:right;border:1px solid #1b8ccf;border-radius:6px;padding:3px 6px;font-size:13px">`;
+  const inp = td.querySelector("input");
+  inp.focus(); inp.select();
+  let cerrado = false;
+  const guardar = async () => {
+    if (cerrado) return;
+    cerrado = true;
+    const D = Math.round((Number(inp.value) || 0) * 100) / 100;
+    if (D <= 0) return render();
+    if (D > precioTotal + 0.005) { alert("El descuento total no puede superar " + soles(precioTotal) + "."); return render(); }
+    let acumulado = 0;
+    const cuotas = detalles.map((d, i) => {
+      const precio = Number(d.precio_unitario);
+      let c = i === detalles.length - 1
+        ? Math.round((D - acumulado) * 100) / 100
+        : Math.round(D * precio / precioTotal * 100) / 100;
+      c = Math.min(Math.max(c, 0), precio);
+      acumulado += c;
+      return c;
+    });
+    const resultados = await Promise.all(detalles.map((d, i) =>
+      supabase.from("presupuesto_detalles")
+        .update({ descuento: cuotas[i], subtotal: Number(d.precio_unitario) - cuotas[i] })
+        .eq("id", d.id)));
+    const err = resultados.find(r => r.error);
+    if (err) return mostrarError(err.error);
+    await recalcular(); await cargarAsignaciones(); render();
+  };
+  inp.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") inp.blur();
+    if (e.key === "Escape") { cerrado = true; render(); }
+  });
+  inp.addEventListener("blur", guardar);
+}
+
 let fechaRealMap = {};
 const puntoRojo = (id) => !!fechaRealMap[id] && fechaRealMap[id] > "2026-12-17";
 
@@ -1327,13 +1392,12 @@ function render(){
       <td><span class="pz">${esc(pz(d.pieza)) || "—"}</span></td>
       <td>${esc(d.descripcion)}</td>
       <td class="r">${soles(d.precio_unitario)}</td>
+      <td class="r">${celdaDescuento(d)}</td>
+      <td class="r">${soles(d.subtotal)}</td>
       <td class="r">${d.realizada && saldo > 0.005 ? `<span style="white-space:nowrap"><input type="checkbox" data-sel="${d.id}" ${marcada ? "checked" : ""} style="width:auto;height:auto"> <span class="saldo-btn" data-aplicar="${d.id}" title="Aplicar saldo a favor">${soles(saldo)}</span></span>` : ""}</td>
-      <td class="r">${Number(d.descuento) > 0.005
-        ? (esAdminFlag ? `<span data-desc="${d.id}" title="Editar descuento" style="cursor:pointer;border-bottom:1px dashed #9ca3af">${soles(d.descuento)}</span>` : soles(d.descuento))
-        : (esAdminFlag ? `<span data-desc="${d.id}" title="Editar descuento" style="cursor:pointer;display:inline-block;min-width:60px;height:1em"></span>` : "")}</td>
       <td><button class="btn sm" data-del="${d.id}">✕</button></td></tr>`;
   }).join("")
-    || '<tr><td colspan="7" style="color:#6b7280">Sin prestaciones</td></tr>';
+    + (ordenados.length ? filaTotales(ordenados) : '<tr><td colspan="8" style="color:#6b7280">Sin prestaciones</td></tr>');
 
   const filtro = $("p_filtroPagos").value;
   const visibles = pagos
@@ -1374,6 +1438,8 @@ $("p_det").addEventListener("change", (e) => {
 });
 
 $("p_det").addEventListener("click", async (e) => {
+  const tdsc = e.target.closest("[data-tdesc]");
+  if (tdsc) return esAdminFlag && editarDescuentoTotal(tdsc);
   const dsc = e.target.closest("[data-desc]");
   if (dsc) return esAdminFlag && editarDescuento(dsc.dataset.desc, dsc);
   const evBtn = e.target.closest("[data-ev]");
