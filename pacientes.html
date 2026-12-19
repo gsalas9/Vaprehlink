@@ -836,9 +836,9 @@ $("pagosT").addEventListener("click", async (e) => {
   op.closest(".menu-pago").classList.remove("abierto");
   if (op.dataset.op === "comprobante") return generarComprobante(pago);
   if (op.dataset.op === "eliminar") {
-    if (!confirm("¿Eliminar este pago? Esta acción no se puede deshacer.")) return;
+    if (!confirm("¿Eliminar este pago? Si su saldo a favor ya se aplicó a prestaciones, esas aplicaciones se revertirán y esas prestaciones volverán a quedar pendientes. Esta acción no se puede deshacer.")) return;
     const { error } = await supabase.rpc("eliminar_pago", { p_pago: Number(id) });
-    if (error) return mostrar("Error: " + error.message);
+    if (error) return alert("No se pudo eliminar el pago: " + (error.message || error));
     mostrar("Pago eliminado.", true);
     invalidarCacheTrat();
     cargarPagos();
