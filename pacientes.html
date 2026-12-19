@@ -837,7 +837,7 @@ $("pagosT").addEventListener("click", async (e) => {
   if (op.dataset.op === "comprobante") return generarComprobante(pago);
   if (op.dataset.op === "eliminar") {
     if (!confirm("¿Eliminar este pago? Esta acción no se puede deshacer.")) return;
-    const { error } = await supabase.from("pagos").delete().eq("id", id);
+    const { error } = await supabase.rpc("eliminar_pago", { p_pago: Number(id) });
     if (error) return mostrar("Error: " + error.message);
     mostrar("Pago eliminado.", true);
     invalidarCacheTrat();
