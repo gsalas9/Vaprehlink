@@ -313,7 +313,6 @@ select{width:100%;height:34px;border:1px solid #d1d5db;border-radius:6px;padding
 
 <script type="module">
 import { supabase } from "./js/supabase.js";
-import { setRol, esDoctor } from "./js/roles.js";
 
 const ZONA = "America/Lima";
 const ESTADOS = {
@@ -340,11 +339,9 @@ const sumaDias = (ymd, n) => aYMD(new Date(new Date(`${ymd}T12:00:00-05:00`).get
 let fecha = aYMD(new Date());
 let hoy = fecha;
 let calMes = fecha.slice(0, 7).split("-").map(Number); // [año, mes]
-let citas = [], presup = {}, uid = null, miOdoId = "";
+let citas = [], presup = {}, uid = null;
 let activos = new Set(Object.keys(ESTADOS));
 let ultimaActividad = Date.now();
-let ultimaListaHtml = null;
-const cacheCitas = new Map();
 
 // ---------- Fecha y calendario ----------
 function mostrarTitulo(){
@@ -388,14 +385,6 @@ const cacheAnios = {};
 async function cargar(){
   if (typeof vista !== "undefined" && vista === "semanal") return cargarSemana().catch(e => { $("error").textContent = "Error: " + e.message; });
   $("error").textContent = "";
-  const clave = fecha + "|" + $("profesional").value;
-  if (cacheCitas.has(clave)) {
-    const entry = cacheCitas.get(clave);
-    citas = [...entry.citas];
-    presup = { ...entry.presup };
-    render();
-    return;
-  }
   try {
     if (fecha.slice(0, 4) === ANIO_ACTUAL) await cargarDeSupabase();
     else await cargarDeR2();
@@ -433,9 +422,6 @@ async function cargarDeSupabase(){
     (pr || []).forEach(p => presup[p.id] = { total: Number(p.total), pagado: 0 });
     (pg || []).forEach(g => { if (presup[g.presupuesto_id]) presup[g.presupuesto_id].pagado += Number(g.monto); });
   }
-
-  const clave = fecha + "|" + $("profesional").value;
-  cacheCitas.set(clave, { citas: [...citas], presup: { ...presup } });
   render();
 }
 
@@ -513,7 +499,7 @@ function render(){
   citas.forEach(c => porPaciente[c.paciente_id] = (porPaciente[c.paciente_id] || 0) + 1);
   const filas = citas.filter(c => activos.has(c.estado));
 
-  const htmlLista = filas.map(c => {
+  $("lista").innerHTML = filas.map(c => {
     const e = ESTADOS[c.estado] || ESTADOS.programada;
     const s = situacion(c);
     const pac = c.pacientes;
@@ -541,10 +527,6 @@ function render(){
       <div>${c.origen === "r2" ? "" : `<a class="ic" href="pacientes.html?id=${c.paciente_id}&tab=trat" title="Ver presupuesto">📍</a>`}</div>
     </div>`;
   }).join("");
-  if (ultimaListaHtml !== htmlLista) {
-    $("lista").innerHTML = htmlLista;
-    ultimaListaHtml = htmlLista;
-  }
   $("vacio").style.display = filas.length ? "none" : "block";
 }
 
@@ -608,7 +590,6 @@ $("lista").addEventListener("change", async (e) => {
     cita_id: id, usuario_id: uid, accion: "actualizacion",
     campo_modificado: "estado", valor_anterior: anterior, valor_nuevo: nuevo
   });
-  cacheCitas.clear();
   cargar();
 });
 
@@ -618,7 +599,7 @@ supabase.channel("citas-agenda").on("postgres_changes",
   { event: "*", schema: "public", table: "citas" }, () => {
     if (drag || document.querySelector(".modal.abierto")) return;   // no recargar con ventanas o arrastres abiertos
     clearTimeout(recargaPend);
-    recargaPend = setTimeout(() => { cacheCitas.clear(); cargar(); }, 300);
+    recargaPend = setTimeout(() => cargar(), 300);
   }).subscribe();
 
 // ---------- Vista semanal ----------
@@ -694,16 +675,8 @@ function setVista(v){
   $("btnSem").classList.toggle("on", v === "semanal");
 }
 
-// Botón Semanal: primero elegir profesional (si es doctor, entra directo a su agenda)
+// Botón Semanal: primero elegir profesional
 $("btnSem").onclick = () => {
-  if (esDoctor()) {
-    if (!miOdoId) return alert("Tu usuario no tiene un odontólogo asociado.");
-    semanaOdo = miOdoId;
-    $("profesional").value = semanaOdo;
-    setVista("semanal");
-    cargar();
-    return;
-  }
   $("odoLista").innerHTML = [...$("profesional").options].filter(o => o.value)
     .map(o => `<div class="pac-item" data-o="${o.value}">${esc(o.textContent)}</div>`).join("");
   $("modalOdo").classList.add("abierto");
@@ -734,7 +707,6 @@ async function cambiarEstado(id, anterior, nuevo){
   if (error) { alert("No se pudo cambiar el estado: " + error.message); return cargar(); }
   await supabase.from("citas_historial").insert({ cita_id: id, usuario_id: uid, accion: "actualizacion",
     campo_modificado: "estado", valor_anterior: anterior, valor_nuevo: nuevo });
-  cacheCitas.clear();
   cargar();
 }
 
@@ -767,10 +739,7 @@ function abrirAgendarDesde(dia, hr){
 $("semana").addEventListener("click", (e) => {
   if (ignorarClick) return;
   const sl = e.target.closest(".sl");
-  if (sl && !sl.classList.contains("almuerzo")) {
-    if (esDoctor()) return;
-    return abrirAgendarDesde(sl.dataset.d, sl.dataset.h);
-  }
+  if (sl && !sl.classList.contains("almuerzo")) return abrirAgendarDesde(sl.dataset.d, sl.dataset.h);
   const b = e.target.closest(".bloque");
   if (b) {
     const c = citasSemana.find(x => String(x.id) === b.dataset.cita);
@@ -833,7 +802,6 @@ $("confSi").onclick = async () => {
   if (error) alert(error.code === "23P01" ? "Ese horario ya fue tomado por otra cita." : "No se pudo cambiar el horario: " + error.message);
   else await supabase.from("citas_historial").insert({ cita_id: p.d.c.id, usuario_id: uid, accion: "actualizacion",
     campo_modificado: "horario", valor_anterior: `${hm(p.d.a)}-${hm(p.d.b)}`, valor_nuevo: `${hm(p.d.na)}-${hm(p.d.nb)}` });
-  cacheCitas.clear();
   cargar();
 };
 
@@ -841,9 +809,8 @@ $("confSi").onclick = async () => {
 // Id de la tabla usuarios que se usa en las relaciones (id2 int4); id es el uuid de autenticación
 async function usuarioActual(){
   const { data: { session } } = await supabase.auth.getSession();
-  const { data } = await supabase.from("usuarios").select("id2, rol")
+  const { data } = await supabase.from("usuarios").select("id2")
     .eq("id", session?.user?.id ?? "").maybeSingle();
-  setRol(data?.rol);
   return data?.id2 ?? null;
 }
 
@@ -853,17 +820,9 @@ async function iniciar(){
   uid = await usuarioActual();
 
   const { data: ods } = await supabase.from("odontologos")
-    .select("id, nombres, apellidos, usuario_id").eq("activo", true).order("apellidos");
+    .select("id, nombres, apellidos").eq("activo", true).order("apellidos");
   $("profesional").insertAdjacentHTML("beforeend",
     (ods || []).map(o => `<option value="${o.id}">Dr(a). ${esc(o.apellidos)} ${esc(o.nombres)}</option>`).join(""));
-
-  if (esDoctor()) {
-    const mio = (ods || []).find(o => String(o.usuario_id) === String(uid));
-    miOdoId = mio ? String(mio.id) : "";
-    if (miOdoId) $("profesional").value = miOdoId;
-    $("profesional").disabled = true;
-    $("btnAgendar").hidden = true;
-  }
 
   mostrarTitulo();
   renderCal();
@@ -922,7 +881,10 @@ $("btnAgendar").onclick = () => {
   $("fOdo").value = ""; $("fDur").value = "30"; $("fMotivo").value = "";
   $("etapa1").style.display = "block"; $("etapa2").style.display = "none";
   $("etapa2").reset(); setAlertasMedicas([]);
-  $("pacResultados").innerHTML = ""; $("pacSel").textContent = "Ningún paciente seleccionado";
+  $("pacResultados").innerHTML = "";
+  const qsPac = new URLSearchParams(location.search);
+  if (qsPac.get("pid")) { wiz.pid = qsPac.get("pid"); $("pacSel").textContent = "Paciente: " + (qsPac.get("nombre") || ("#" + wiz.pid)); }
+  else $("pacSel").textContent = "Ningún paciente seleccionado";
   $("fCitaMsg").textContent = "";
   document.querySelectorAll("[data-p]").forEach(b => b.classList.toggle("on", b.dataset.p === "existente"));
   $("panelExistente").style.display = "block"; $("panelNuevo").style.display = "none";
@@ -959,6 +921,17 @@ $("btnEt1").onclick = () => {
   $("etapa1").style.display = "none"; $("etapa2").style.display = "block";
 };
 $("btnVolver").onclick = () => { $("etapa2").style.display = "none"; $("etapa1").style.display = "block"; };
+
+// Llegó desde la ficha de un paciente: abre el formulario de cita cuando el listado de profesionales esté cargado
+if (new URLSearchParams(location.search).get("pid")) {
+  const t0 = Date.now();
+  const esperar = setInterval(() => {
+    if ($("profesional").options.length > 1 || Date.now() - t0 > 5000) {
+      clearInterval(esperar);
+      $("btnAgendar").click();
+    }
+  }, 150);
+}
 
 // Etapa 2: paciente existente o nuevo
 document.querySelectorAll("[data-p]").forEach(b => b.onclick = () => {
@@ -1065,7 +1038,6 @@ $("etapa2").addEventListener("submit", async (e) => {
     cerrarModal();
     fecha = wiz.dia;
     calMes = fecha.slice(0, 7).split("-").map(Number);
-    cacheCitas.clear();
     mostrarTitulo(); renderCal(); cargar();
   } catch (err) {
     msg("Error: " + (err.message ?? err));

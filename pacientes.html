@@ -1758,6 +1758,14 @@ async function cargarDeudaPaciente(){
 }
 
 // Botón "$ Recibir pago": abre el tratamiento con la deuda más reciente y lleva a la sección de pagos
+// Agendar: abre la agenda con el paciente actual preseleccionado
+$("linkAgenda").addEventListener("click", (e) => {
+  e.preventDefault();
+  const nombre = ($("nm")?.textContent || "").trim();
+  const id = new URLSearchParams(location.search).get("id") || pid;
+  location.href = "agenda.html" + (id ? `?pid=${encodeURIComponent(id)}&nombre=${encodeURIComponent(nombre)}` : "");
+});
+
 $("btnRecibirPago").onclick = async () => {
   if (!pid) return alert("Guarde el paciente primero.");
   await cargarSaldos();
