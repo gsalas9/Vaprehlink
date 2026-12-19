@@ -1326,7 +1326,7 @@ function render(){
       <td style="width:28px;white-space:nowrap"><span class="circ ${d.realizada ? "on" : ""}" data-real="${d.id}" data-val="${d.realizada ? 1 : 0}" title="Marcar como realizada"></span>${d.realizada && !conEvolucion.has(d.id) && puntoRojo(d.id) ? `<span data-ev="${d.id}" title="Sin evolución" style="color:#dc2626;font-size:20px;cursor:pointer;vertical-align:middle">●</span>` : ""}</td>
       <td><span class="pz">${esc(pz(d.pieza)) || "—"}</span></td>
       <td>${esc(d.descripcion)}</td>
-      <td class="r">${soles(d.subtotal)}</td>
+      <td class="r">${soles(d.precio_unitario)}</td>
       <td class="r">${d.realizada && saldo > 0.005 ? `<span style="white-space:nowrap"><input type="checkbox" data-sel="${d.id}" ${marcada ? "checked" : ""} style="width:auto;height:auto"> <span class="saldo-btn" data-aplicar="${d.id}" title="Aplicar saldo a favor">${soles(saldo)}</span></span>` : ""}</td>
       <td class="r">${Number(d.descuento) > 0.005
         ? (esAdminFlag ? `<span data-desc="${d.id}" title="Editar descuento" style="cursor:pointer;border-bottom:1px dashed #9ca3af">${soles(d.descuento)}</span>` : soles(d.descuento))
