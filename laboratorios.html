@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laboratorios</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;color:#1f2937;background:#f5f7fa}
+.wrap{padding:18px 20px}
+.titulo{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.titulo h1{font-size:20px;margin:0}
+.tabs{display:flex;gap:4px;border-bottom:1px solid #e5e7eb;margin-bottom:14px}
+.tab{background:none;border:none;padding:10px 14px;cursor:pointer;color:#6b7280;border-bottom:2px solid transparent;font:inherit}
+.tab.on{color:#1b8ccf;border-bottom-color:#1b8ccf;font-weight:600}
+.barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:8px;overflow:visible}
+table{width:100%;border-collapse:collapse}
+th,td{padding:9px 10px;text-align:left;border-bottom:1px solid #eef0f3;vertical-align:middle}
+th{font-size:12px;color:#6b7280;font-weight:600;background:#fafbfc}
+.r{text-align:right}
+.inp{height:34px;border:1px solid #d1d5db;border-radius:6px;padding:0 10px;font:inherit;background:#fff}
+.btn{height:34px;padding:0 14px;border:1px solid #d1d5db;background:#fff;border-radius:6px;cursor:pointer;font:inherit}
+.btn.azul{background:#1b8ccf;border-color:#1b8ccf;color:#fff}
+.badge{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600;cursor:pointer;border:none;font-family:inherit}
+.st-pendiente{background:#fee2e2;color:#b91c1c}
+.st-en_laboratorio{background:#fef9c3;color:#854d0e}
+.st-en_clinica{background:#dcfce7;color:#166534}
+.st-finalizada{background:#dbeafe;color:#1e40af}
+.gris{color:#6b7280;font-size:12px}
+.pac{font-weight:600}
+.err{color:#b91c1c;font-size:13px;margin-top:6px}
+.ms{position:relative}
+.ms-panel{position:absolute;top:100%;left:0;z-index:20;margin-top:4px;background:#fff;border:1px solid #d1d5db;border-radius:6px;box-shadow:0 6px 16px rgba(0,0,0,.12);padding:6px;min-width:220px}
+.ms-panel[hidden]{display:none}
+.ms-panel label{display:flex;align-items:center;gap:8px;padding:5px 4px;cursor:pointer;white-space:nowrap}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);align-items:center;justify-content:center;z-index:300}
+.modal.abierto{display:flex}
+.caja{background:#fff;border-radius:10px;padding:18px 20px;width:min(420px,94vw);box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.caja label{display:flex;flex-direction:column;gap:4px;font-size:13px;margin-top:10px}
+.form-lab{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+</style>
+</head>
+<body>
+<script type="module" src="./js/header.js"></script>
+
+<div class="wrap">
+  <div class="titulo"><h1>Laboratorios</h1></div>
+
+  <div class="tabs">
+    <button class="tab on" data-tab="ordenes">Órdenes laboratorio</button>
+    <button class="tab" data-tab="labs">Laboratorios</button>
+    <button class="tab" data-tab="prest">Prestaciones de laboratorio</button>
+  </div>
+
+  <!-- Órdenes -->
+  <section id="s-ordenes">
+    <div class="barra">
+      <input class="inp" id="buscar" placeholder="Buscar paciente, profesional, laboratorio o tratamiento" style="width:380px">
+      <div class="ms">
+        <button class="btn" id="msEstadoBtn">Estados ▾</button>
+        <div class="ms-panel" id="msEstadoPanel" hidden></div>
+      </div>
+      <span class="gris" id="contador"></span>
+    </div>
+    <div class="card">
+      <table>
+        <thead>
+          <tr>
+            <th>Orden</th><th>Paciente</th><th>Profesional</th><th>Laboratorio</th><th>Estado</th>
+            <th>Fecha acordada</th><th>Prestación</th><th class="r">Costo</th><th>Solicitada</th>
+          </tr>
+        </thead>
+        <tbody id="tbOrdenes"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Laboratorios -->
+  <section id="s-labs" hidden>
+    <div class="card" style="padding:14px;margin-bottom:12px">
+      <form class="form-lab" id="formLab">
+        <input class="inp" name="nombre" placeholder="Nombre del laboratorio *" required>
+        <input class="inp" name="contacto" placeholder="Contacto">
+        <input class="inp" name="telefono" placeholder="Teléfono">
+        <input class="inp" name="email" type="email" placeholder="Email">
+        <input class="inp" name="observaciones" placeholder="Observaciones" style="width:220px">
+        <button class="btn azul" type="submit">Agregar laboratorio</button>
+      </form>
+      <div class="err" id="errLab"></div>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th>Nombre</th><th>Contacto</th><th>Teléfono</th><th>Email</th><th>Activo</th></tr></thead>
+        <tbody id="tbLabs"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Prestaciones de laboratorio -->
+  <section id="s-prest" hidden>
+    <div class="card">
+      <table>
+        <thead><tr><th>Código</th><th>Prestación</th><th class="r">Precio base</th></tr></thead>
+        <tbody id="tbPrest"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- Fecha acordada con el laboratorio (solo al pasar a En laboratorio) -->
+<div class="modal" id="modalFecha">
+  <div class="caja">
+    <b>Fecha acordada con el laboratorio</b>
+    <label>Fecha de recepción acordada
+      <input type="date" id="fechaAcord" class="inp">
+    </label>
+    <div class="err" id="fechaErr"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px">
+      <button class="btn" id="fechaCancelar">Cancelar</button>
+      <button class="btn azul" id="fechaOk">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { supabase } from "./js/supabase.js";
+
+const $ = (id) => document.getElementById(id);
+const ESTADOS = [
+  { k: "pendiente", n: "Pendiente" },
+  { k: "en_laboratorio", n: "En laboratorio" },
+  { k: "en_clinica", n: "En clínica" },
+  { k: "finalizada", n: "Finalizada" }
+];
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const nombreEstado = (k) => ESTADOS.find(e => e.k === k)?.n ?? k;
+const fmtFecha = (iso) => iso ? String(iso).slice(0, 10).split("-").reverse().join("/") : "";
+const fmtTs = (ts) => ts ? new Date(ts).toLocaleDateString("es-PE", { timeZone: "America/Lima", day: "2-digit", month: "short", year: "numeric" }) : "";
+const fmtPieza = (p) => /^\d{2}$/.test(String(p ?? "")) ? p[0] + "." + p[1] : (p ?? "");
+const soles = (n) => "S/." + (Number(n) || 0).toFixed(2);
+
+let esAdmin = false;
+let ordenes = [];
+let labs = [];
+let estadosSel = new Set(ESTADOS.map(e => e.k));
+let pendienteFecha = null;
+
+async function cargarUsuario() {
+  const { data: { session } } = await supabase.auth.getSession();
+  const { data } = await supabase.from("usuarios").select("rol").eq("id", session?.user?.id ?? "").maybeSingle();
+  esAdmin = data?.rol === "admin";
+}
+
+async function cargarLabs() {
+  const { data, error } = await supabase.from("laboratorios")
+    .select("id, nombre, contacto, telefono, email, activo").order("nombre");
+  if (error) return alert("No se pudieron cargar los laboratorios: " + error.message);
+  labs = data || [];
+}
+
+async function cargarOrdenes() {
+  const { data, error } = await supabase.from("laboratorio_ordenes_actual")
+    .select("*").order("created_at", { ascending: false });
+  if (error) return alert("No se pudieron cargar las órdenes: " + error.message);
+  ordenes = data || [];
+  renderOrdenes();
+}
+
+// ---------- Filtro de estados (multiselección con colores) ----------
+function renderMsEstado() {
+  $("msEstadoPanel").innerHTML = ESTADOS.map(e =>
+    `<label><input type="checkbox" value="${e.k}" ${estadosSel.has(e.k) ? "checked" : ""}>
+      <span class="badge st-${e.k}" style="cursor:default">${e.n}</span></label>`).join("");
+  const n = estadosSel.size;
+  $("msEstadoBtn").textContent = "Estados: " + (n === ESTADOS.length ? "todos" : n === 0 ? "ninguno" : n + " seleccionados") + " ▾";
+}
+$("msEstadoBtn").onclick = (e) => { e.stopPropagation(); $("msEstadoPanel").hidden = !$("msEstadoPanel").hidden; };
+$("msEstadoPanel").addEventListener("click", (e) => e.stopPropagation());
+$("msEstadoPanel").addEventListener("change", (e) => {
+  const cb = e.target;
+  if (cb.type !== "checkbox") return;
+  cb.checked ? estadosSel.add(cb.value) : estadosSel.delete(cb.value);
+  renderMsEstado();
+  renderOrdenes();
+});
+document.addEventListener("click", () => { $("msEstadoPanel").hidden = true; });
+
+// ---------- Listado de órdenes ----------
+function filtradas() {
+  const q = $("buscar").value.trim().toLowerCase();
+  return ordenes.filter(o =>
+    estadosSel.has(o.estado) &&
+    (!q || [o.paciente_nombres, o.paciente_apellidos, o.prof_nombres, o.prof_apellidos,
+            o.laboratorio_nombre, o.tratamiento_numero, o.descripcion]
+            .some(v => String(v ?? "").toLowerCase().includes(q))));
+}
+
+function opcionesEstado(actual) {
+  // Solo admin puede regresar una orden a pendiente
+  return ESTADOS.filter(e => e.k !== actual && (e.k !== "pendiente" || esAdmin))
+    .map(e => `<option value="${e.k}">${e.n}</option>`).join("");
+}
+
+function renderOrdenes() {
+  const lista = filtradas();
+  $("contador").textContent = lista.length + (lista.length === 1 ? " orden" : " órdenes");
+  $("tbOrdenes").innerHTML = lista.map(o => {
+    const labEditable = o.estado === "pendiente" || esAdmin;
+    const opcLabs = `<option value="">— Seleccionar —</option>` + labs.map(l =>
+      `<option value="${l.id}" ${Number(o.id_lab) === l.id ? "selected" : ""}>${esc(l.nombre)}${l.activo ? "" : " (inactivo)"}</option>`).join("");
+    const labCelda = labEditable
+      ? `<select class="inp" data-lab="${o.id}" style="width:170px">${opcLabs}</select>`
+      : esc(o.laboratorio_nombre || "—");
+    return `<tr>
+      <td><b>#${o.id}</b><div class="gris">Tratamiento #${esc(o.tratamiento_numero)}</div></td>
+      <td><span class="pac">${esc(o.paciente_apellidos)} ${esc(o.paciente_nombres)}</span></td>
+      <td>${o.prof_apellidos ? "Dr(a). " + esc(o.prof_apellidos) : "—"}</td>
+      <td>${labCelda}</td>
+      <td><span class="badge st-${o.estado}" data-estado="${o.id}" title="Cambiar estado">${nombreEstado(o.estado)}</span></td>
+      <td>${o.estado === "en_laboratorio" ? fmtFecha(o.fecha_acordada) : ""}</td>
+      <td>${esc(o.descripcion)}<div class="gris">Pieza ${esc(fmtPieza(o.pieza))}</div></td>
+      <td class="r">${soles(o.subtotal)}</td>
+      <td>${fmtTs(o.created_at)}</td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="9" class="gris">Sin órdenes para los filtros seleccionados.</td></tr>`;
+}
+$("buscar").oninput = renderOrdenes;
+
+// Clic en el estado: aparece la lista desplegable
+$("tbOrdenes").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-estado]");
+  if (!b) return;
+  const o = ordenes.find(x => String(x.id) === b.dataset.estado);
+  if (!o) return;
+  b.parentElement.innerHTML = `<select class="inp" data-cambiar="${o.id}"><option value="">Cambiar a…</option>${opcionesEstado(o.estado)}</select>`;
+  b.parentElement.querySelector("select").focus();
+});
+
+// Si la lista se cierra sin elegir, se vuelve a dibujar la fila
+$("tbOrdenes").addEventListener("focusout", (e) => {
+  if (e.target.dataset && e.target.dataset.cambiar && e.target.value === "") renderOrdenes();
+});
+
+async function cambiarEstado(ordenId, estado, fecha) {
+  const { error } = await supabase.rpc("laboratorio_cambiar_estado", {
+    p_orden: Number(ordenId), p_estado: estado, p_fecha_acordada: fecha ?? null
+  });
+  if (error) { alert(error.message); return false; }
+  return true;
+}
+
+$("tbOrdenes").addEventListener("change", async (e) => {
+  const sel = e.target;
+
+  // Laboratorio: solo en pendiente (o admin)
+  if (sel.dataset.lab) {
+    const { error } = await supabase.rpc("laboratorio_asignar", {
+      p_orden: Number(sel.dataset.lab), p_lab: sel.value ? Number(sel.value) : null
+    });
+    if (error) alert(error.message);
+    return cargarOrdenes();
+  }
+
+  // Cambio de estado
+  if (sel.dataset.cambiar) {
+    const estado = sel.value;
+    if (!estado) return renderOrdenes();
+    if (estado === "en_laboratorio") {
+      pendienteFecha = { id: sel.dataset.cambiar, estado };
+      $("fechaAcord").value = "";
+      $("fechaErr").textContent = "";
+      $("modalFecha").classList.add("abierto");
+      return;
+    }
+    await cambiarEstado(sel.dataset.cambiar, estado, null);
+    cargarOrdenes();
+  }
+});
+
+// Fecha acordada: obligatoria al pasar a En laboratorio
+$("fechaCancelar").onclick = () => {
+  $("modalFecha").classList.remove("abierto");
+  pendienteFecha = null;
+  renderOrdenes();
+};
+$("fechaOk").onclick = async () => {
+  const f = $("fechaAcord").value;
+  if (!f) { $("fechaErr").textContent = "Debe registrar la fecha acordada por el laboratorio."; return; }
+  const ok = await cambiarEstado(pendienteFecha.id, pendienteFecha.estado, f);
+  $("modalFecha").classList.remove("abierto");
+  pendienteFecha = null;
+  if (ok) cargarOrdenes(); else renderOrdenes();
+};
+
+// ---------- Laboratorios ----------
+function renderLabs() {
+  $("tbLabs").innerHTML = labs.map(l =>
+    `<tr><td>${esc(l.nombre)}</td><td>${esc(l.contacto ?? "")}</td><td>${esc(l.telefono ?? "")}</td>
+     <td>${esc(l.email ?? "")}</td><td>${l.activo ? "Sí" : "No"}</td></tr>`).join("")
+    || `<tr><td colspan="5" class="gris">Sin laboratorios registrados.</td></tr>`;
+}
+$("formLab").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const { error } = await supabase.from("laboratorios").insert({
+    nombre: f.get("nombre").trim(),
+    contacto: f.get("contacto") || null,
+    telefono: f.get("telefono") || null,
+    email: f.get("email") || null,
+    observaciones: f.get("observaciones") || null,
+    activo: true
+  });
+  if (error) { $("errLab").textContent = error.message; return; }
+  $("errLab").textContent = "";
+  e.target.reset();
+  await cargarLabs();
+  renderLabs();
+});
+
+// ---------- Prestaciones de laboratorio (solo lectura) ----------
+async function cargarPrest() {
+  const { data, error } = await supabase.from("prestaciones")
+    .select("codigo, nombre, precio_base").eq("laboratorio", true).order("nombre");
+  if (error) return alert("No se pudieron cargar las prestaciones: " + error.message);
+  $("tbPrest").innerHTML = (data || []).map(p =>
+    `<tr><td>${esc(p.codigo)}</td><td>${esc(p.nombre)}</td><td class="r">${soles(p.precio_base)}</td></tr>`).join("")
+    || `<tr><td colspan="3" class="gris">No hay prestaciones marcadas como laboratorio.</td></tr>`;
+}
+
+// ---------- Pestañas ----------
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === b));
+  ["ordenes", "labs", "prest"].forEach(k => { $("s-" + k).hidden = b.dataset.tab !== k; });
+  if (b.dataset.tab === "labs") renderLabs();
+  if (b.dataset.tab === "prest") cargarPrest();
+});
+
+// ---------- Inicio ----------
+(async () => {
+  await cargarUsuario();
+  await cargarLabs();
+  renderMsEstado();
+  await cargarOrdenes();
+})();
+</script>
+</body>
+</html>
