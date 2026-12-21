@@ -68,7 +68,7 @@ th{font-size:12px;color:#6b7280;font-weight:600;background:#fafbfc}
         <thead>
           <tr>
             <th>Orden</th><th>Paciente</th><th>Profesional</th><th>Laboratorio</th><th>Estado</th>
-            <th>Fecha acordada</th><th>Prestación</th><th class="r">Costo</th><th>Solicitada</th>
+            <th>Fecha acordada</th><th>Prestación</th><th class="r">Costo</th><th>Fecha de registro</th>
           </tr>
         </thead>
         <tbody id="tbOrdenes"></tbody>
@@ -136,7 +136,7 @@ const ESTADOS = [
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const nombreEstado = (k) => ESTADOS.find(e => e.k === k)?.n ?? k;
 const fmtFecha = (iso) => iso ? String(iso).slice(0, 10).split("-").reverse().join("/") : "";
-const fmtTs = (ts) => ts ? new Date(ts).toLocaleDateString("es-PE", { timeZone: "America/Lima", day: "2-digit", month: "short", year: "numeric" }) : "";
+const fmtFechaHora = (ts) => ts ? new Date(ts).toLocaleString("es-PE", { timeZone: "America/Lima", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
 const fmtPieza = (p) => /^\d{2}$/.test(String(p ?? "")) ? p[0] + "." + p[1] : (p ?? "");
 const soles = (n) => "S/." + (Number(n) || 0).toFixed(2);
 
@@ -221,7 +221,7 @@ function renderOrdenes() {
       <td>${o.estado === "en_laboratorio" ? fmtFecha(o.fecha_acordada) : ""}</td>
       <td>${esc(o.descripcion)}<div class="gris">Pieza ${esc(fmtPieza(o.pieza))}</div></td>
       <td class="r">${soles(o.subtotal)}</td>
-      <td>${fmtTs(o.created_at)}</td>
+      <td>${fmtFechaHora(o.fecha_cambio)}</td>
     </tr>`;
   }).join("") || `<tr><td colspan="9" class="gris">Sin órdenes para los filtros seleccionados.</td></tr>`;
 }
