@@ -8,12 +8,11 @@ const actual = location.pathname.split("/").pop();
 const ADMIN = [
   ["odontologos.html", "Odontólogos"],
   ["usuarios.html", "Usuarios"],
-  ["laboratorios.html", "Laboratorios"],
   ["prestaciones.html", "Prestaciones"],
   ["categorias_prestaciones.html", "Categorías de prestaciones"],
 ];
 
-const enAdministracion = ADMIN.some(([f]) => actual === f);
+const enAdministracion = enAdmin && ADMIN.some(([f]) => actual === f);
 const enlace = (f, texto) =>
   `<a href="${raiz}${f}" class="${actual === f.split("/").pop() ? "on" : ""}">${texto}</a>`;
 
@@ -75,7 +74,8 @@ cont.innerHTML = `
   <div class="hdr-logo">${ICONO_DIENTE("#fff")}</div>
   <a href="${raiz}agenda.html" class="hdr-item ${actual === "agenda.html" ? "on" : ""}">Agenda</a>
   <a href="${raiz}pacientes.html" class="hdr-item ${actual === "pacientes.html" ? "on" : ""}">Pacientes</a>
-  <span class="hdr-item">Cajas y recaudación ▾</span>
+  <a href="${raiz}cajas.html" class="hdr-item ${actual === "cajas.html" ? "on" : ""}">Cajas</a>
+  <a href="${raiz}laboratorios.html" class="hdr-item ${actual === "laboratorios.html" ? "on" : ""}">Lab</a>
   <div class="dd ${enAdministracion ? "on" : ""}">
     <span class="hdr-item">Administración ▾</span>
     <div class="dd-menu">${ADMIN.map(([f, t]) => enlace("admin/" + f, t)).join("")}</div>
