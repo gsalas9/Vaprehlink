@@ -154,7 +154,12 @@ const esc = (t) => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<"
 const nombreEstado = (k) => ESTADOS.find(e => e.k === k)?.n ?? k;
 const fmtFecha = (iso) => iso ? String(iso).slice(0, 10).split("-").reverse().join("/") : "";
 const fmtFechaHora = (ts) => ts ? new Date(ts).toLocaleString("es-PE", { timeZone: "America/Lima", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
-const fmtPieza = (p) => /^\d{2}$/.test(String(p ?? "")) ? p[0] + "." + p[1] : (p ?? "");
+// 43 o "43 (S, O)" -> "4.3"; arcadas y sextantes se muestran con su nombre
+const fmtPieza = (p) => {
+  const t = String(p ?? "");
+  const m = t.match(/^\s*(\d{2})\b/);
+  return m ? m[1][0] + "." + m[1][1] : t;
+};
 const soles = (n) => "S/." + (Number(n) || 0).toFixed(2);
 
 let esAdmin = false;
@@ -230,13 +235,13 @@ function renderOrdenes() {
       ? `<select class="inp" data-lab="${o.id}" style="width:170px">${opcLabs}</select>`
       : esc(o.laboratorio_nombre || "—");
     return `<tr>
-      <td><b>#${o.id}</b><div class="gris">Tratamiento #${esc(o.tratamiento_numero)}</div></td>
-      <td><span class="pac">${esc(o.paciente_apellidos)} ${esc(o.paciente_nombres)}</span></td>
+      <td><b>#${o.id}</b><div class="gris"><a href="pacientes.html?id=${o.paciente_id}&presupuesto=${o.presupuesto_id}" style="color:#1b8ccf;text-decoration:none">Tratamiento #${esc(o.tratamiento_numero)}</a></div></td>
+      <td><a class="pac" href="pacientes.html?id=${o.paciente_id}&tab=trat" style="color:#1f2937;text-decoration:underline">${esc(o.paciente_apellidos)} ${esc(o.paciente_nombres)}</a></td>
       <td>${o.prof_apellidos ? "Dr(a). " + esc(o.prof_apellidos) : "—"}</td>
       <td>${labCelda}</td>
       <td><span class="badge st-${o.estado}" data-estado="${o.id}" title="Cambiar estado">${nombreEstado(o.estado)}</span></td>
       <td>${o.estado === "en_laboratorio" ? `${fmtFecha(o.fecha_acordada)}${o.hora_acordada ? " " + String(o.hora_acordada).slice(0, 5) : ""}` : ""}</td>
-      <td>${esc(o.descripcion)}<div class="gris">Pieza ${esc(fmtPieza(o.pieza))}</div></td>
+      <td>${esc(o.descripcion)}<div class="gris">${esc(fmtPieza(o.pieza))}</div></td>
       <td>${fmtFechaHora(o.fecha_cambio)}</td>
     </tr>`;
   }).join("") || `<tr><td colspan="8" class="gris">Sin órdenes para los filtros seleccionados.</td></tr>`;
