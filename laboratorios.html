@@ -68,7 +68,7 @@ th{font-size:12px;color:#6b7280;font-weight:600;background:#fafbfc}
         <thead>
           <tr>
             <th>Orden</th><th>Paciente</th><th>Profesional</th><th>Laboratorio</th><th>Estado</th>
-            <th>Fecha acordada</th><th>Prestación</th><th class="r">Costo</th><th>Fecha de registro</th>
+            <th>Fecha acordada</th><th>Prestación</th><th>Fecha de registro</th>
           </tr>
         </thead>
         <tbody id="tbOrdenes"></tbody>
@@ -114,6 +114,23 @@ th{font-size:12px;color:#6b7280;font-weight:600;background:#fafbfc}
     <b>Fecha acordada con el laboratorio</b>
     <label>Fecha de recepción acordada
       <input type="date" id="fechaAcord" class="inp">
+    </label>
+    <label>Hora acordada
+      <select id="horaAcord" class="inp">
+        <option value="">Seleccionar hora</option>
+        <option value="08:00">08:00</option>
+        <option value="09:00">09:00</option>
+        <option value="10:00">10:00</option>
+        <option value="11:00">11:00</option>
+        <option value="12:00">12:00</option>
+        <option value="13:00">13:00</option>
+        <option value="14:00">14:00</option>
+        <option value="15:00">15:00</option>
+        <option value="16:00">16:00</option>
+        <option value="17:00">17:00</option>
+        <option value="18:00">18:00</option>
+        <option value="19:00">19:00</option>
+      </select>
     </label>
     <div class="err" id="fechaErr"></div>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px">
@@ -218,12 +235,11 @@ function renderOrdenes() {
       <td>${o.prof_apellidos ? "Dr(a). " + esc(o.prof_apellidos) : "—"}</td>
       <td>${labCelda}</td>
       <td><span class="badge st-${o.estado}" data-estado="${o.id}" title="Cambiar estado">${nombreEstado(o.estado)}</span></td>
-      <td>${o.estado === "en_laboratorio" ? fmtFecha(o.fecha_acordada) : ""}</td>
+      <td>${o.estado === "en_laboratorio" ? `${fmtFecha(o.fecha_acordada)}${o.hora_acordada ? " " + String(o.hora_acordada).slice(0, 5) : ""}` : ""}</td>
       <td>${esc(o.descripcion)}<div class="gris">Pieza ${esc(fmtPieza(o.pieza))}</div></td>
-      <td class="r">${soles(o.subtotal)}</td>
       <td>${fmtFechaHora(o.fecha_cambio)}</td>
     </tr>`;
-  }).join("") || `<tr><td colspan="9" class="gris">Sin órdenes para los filtros seleccionados.</td></tr>`;
+  }).join("") || `<tr><td colspan="8" class="gris">Sin órdenes para los filtros seleccionados.</td></tr>`;
 }
 $("buscar").oninput = renderOrdenes;
 
@@ -242,9 +258,9 @@ $("tbOrdenes").addEventListener("focusout", (e) => {
   if (e.target.dataset && e.target.dataset.cambiar && e.target.value === "") renderOrdenes();
 });
 
-async function cambiarEstado(ordenId, estado, fecha) {
+async function cambiarEstado(ordenId, estado, fecha, hora) {
   const { error } = await supabase.rpc("laboratorio_cambiar_estado", {
-    p_orden: Number(ordenId), p_estado: estado, p_fecha_acordada: fecha ?? null
+    p_orden: Number(ordenId), p_estado: estado, p_fecha_acordada: fecha ?? null, p_hora_acordada: hora ?? null
   });
   if (error) { alert(error.message); return false; }
   return true;
@@ -269,6 +285,7 @@ $("tbOrdenes").addEventListener("change", async (e) => {
     if (estado === "en_laboratorio") {
       pendienteFecha = { id: sel.dataset.cambiar, estado };
       $("fechaAcord").value = "";
+      $("horaAcord").value = "";
       $("fechaErr").textContent = "";
       $("modalFecha").classList.add("abierto");
       return;
@@ -286,8 +303,9 @@ $("fechaCancelar").onclick = () => {
 };
 $("fechaOk").onclick = async () => {
   const f = $("fechaAcord").value;
-  if (!f) { $("fechaErr").textContent = "Debe registrar la fecha acordada por el laboratorio."; return; }
-  const ok = await cambiarEstado(pendienteFecha.id, pendienteFecha.estado, f);
+  const h = $("horaAcord").value;
+  if (!f || !h) { $("fechaErr").textContent = "Debe registrar la fecha y la hora acordadas por el laboratorio."; return; }
+  const ok = await cambiarEstado(pendienteFecha.id, pendienteFecha.estado, f, h);
   $("modalFecha").classList.remove("abierto");
   pendienteFecha = null;
   if (ok) cargarOrdenes(); else renderOrdenes();
