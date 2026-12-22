@@ -101,7 +101,7 @@ label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#4b5563}
         <div class="sec" style="margin-bottom:10px">2. Productos de la factura</div>
         <div style="overflow-x:auto">
           <table>
-            <thead><tr><th>Producto</th><th>Ubicación destino</th><th>Cantidad / series</th><th>Costo total (S/.)</th><th class="r">Costo unit.</th><th>Lote</th><th>Vencimiento</th><th></th></tr></thead>
+            <thead><tr><th>Producto</th><th>Ubicación destino</th><th>Cantidad / series</th><th>Costo total (S/.)</th><th class="r">Costo unit.</th><th>Lote</th><th>Vencimiento</th><th>Quitar</th></tr></thead>
             <tbody id="ingFilas"></tbody>
           </table>
         </div>
@@ -224,6 +224,7 @@ label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#4b5563}
         <label class="dos">Filtrar productos
           <input class="inp" id="ocProdBuscar" placeholder="Nombre, código o marca">
         </label>
+        <label style="flex-direction:row;align-items:center;gap:8px;font-size:13px;color:#1f2937"><input type="checkbox" id="ocSoloPedidos"> Mostrar solo los productos que se están pidiendo</label>
         <label class="dos">Observaciones de la orden
           <input class="inp" id="ocObs">
         </label>
@@ -660,7 +661,7 @@ function agregarFila() {
     <td class="r" data-f="unit" style="white-space:nowrap">—</td>
     <td style="min-width:110px"><input class="inp" data-f="lote" placeholder="Opcional"></td>
     <td style="min-width:140px"><input class="inp" data-f="venc" type="date"></td>
-    <td><button type="button" class="btn" data-f="del" title="Quitar producto">✕</button></td>`;
+    <td><button type="button" class="btn" data-f="del" title="Quitar esta fila" style="color:#b91c1c;border-color:#fca5a5">Quitar</button></td>`;
   $("ingFilas").appendChild(tr);
   buscador(tr.querySelector("[data-f='prod']"), tr.querySelector(".res"),
     (q) => productos.filter(p => coincide(q, [p.nombre, p.codigo_interno, p.marca])),
@@ -979,7 +980,8 @@ async function cargarOC(id) {
 function renderProdsOC() {
   const q = $("ocProdBuscar").value;
   const editable = ocEditable();
-  $("tbOCProd").innerHTML = productos.filter(p => coincide(q, [p.nombre, p.codigo_interno, p.marca ?? ""])).map(p => {
+  const soloPedidos = $("ocSoloPedidos").checked;
+  $("tbOCProd").innerHTML = productos.filter(p => coincide(q, [p.nombre, p.codigo_interno, p.marca ?? ""]) && (!soloPedidos || ocCantidades[p.id] > 0)).map(p => {
     const s = stockProductos[p.id] || { stock: 0, vence: null };
     const val = ocCantidades[p.id] ?? "";
     return `<tr>
@@ -990,6 +992,7 @@ function renderProdsOC() {
   }).join("") || `<tr><td colspan="4" class="gris">Sin productos</td></tr>`;
 }
 $("ocProdBuscar").oninput = renderProdsOC;
+$("ocSoloPedidos").onchange = renderProdsOC;
 $("tbOCProd").addEventListener("input", (e) => {
   const inp = e.target.closest("[data-oc-prod]");
   if (!inp) return;
@@ -1061,8 +1064,16 @@ async function cargarOCIngreso(o) {
     tr.ordenLinea = l.id;
     await elegirProdFila(tr, p);
     const restante = Number(l.cantidad_requerida) - Number(l.cantidad_atendida);
-    tr.querySelector("[data-f='modo']").value = "unid";
-    tr.querySelector("[data-f='cant']").value = restante;
+    const pres = Number(p.presentacion_en_unidades) || 1;
+    const modoSel = tr.querySelector("[data-f='modo']");
+    // Por defecto se ingresa en presentación; si no es múltiplo exacto, se usa unidades
+    if (pres > 1 && restante % pres === 0) {
+      modoSel.value = "pres";
+      tr.querySelector("[data-f='cant']").value = restante / pres;
+    } else {
+      modoSel.value = "unid";
+      tr.querySelector("[data-f='cant']").value = restante;
+    }
     actualizarFila(tr);
   }
   if (!$("ingFilas").children.length) nuevasFilas(5);
