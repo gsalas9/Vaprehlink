@@ -62,6 +62,9 @@ label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#4b5563}
 .ing-tabla select[data-f='ubic']{width:130px}
 .ing-tabla .gris{font-size:11px}
 .ing-tabla .quitar{height:24px;width:24px;padding:0;line-height:1;font-size:12px;color:#b91c1c;border-color:#fca5a5}
+th.ord{cursor:pointer;user-select:none;white-space:nowrap}
+th.ord:hover{color:#1b8ccf}
+th.ord .flecha{font-size:10px;color:#1b8ccf}
 </style>
 </head>
 <body>
@@ -330,8 +333,18 @@ label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#4b5563}
 
   <!-- MOVIMIENTOS -->
   <section id="s-mov" class="oculto">
+    <div style="margin-bottom:10px"><input class="inp" id="movBuscar" placeholder="Filtrar por nombre de producto" style="max-width:380px"></div>
     <div class="card tabla"><table>
-      <thead><tr><th>Fecha</th><th>Tipo</th><th>Producto</th><th>Lote / serie</th><th class="r">Cantidad</th><th class="r">Costo unit.</th><th>Ubicación</th><th>Solicitante</th></tr></thead>
+      <thead><tr>
+        <th class="ord" data-key="fecha">Fecha <span class="flecha"></span></th>
+        <th class="ord" data-key="tipo">Tipo <span class="flecha"></span></th>
+        <th class="ord" data-key="producto">Producto <span class="flecha"></span></th>
+        <th class="ord" data-key="serie">Lote / serie <span class="flecha"></span></th>
+        <th class="ord r" data-key="cant">Cantidad <span class="flecha"></span></th>
+        <th class="ord r" data-key="costo">Costo unit. <span class="flecha"></span></th>
+        <th class="ord" data-key="ubic">Ubicación <span class="flecha"></span></th>
+        <th class="ord" data-key="solic">Solicitante <span class="flecha"></span></th>
+      </tr></thead>
       <tbody id="tbMov"></tbody>
     </table></div>
   </section>
@@ -866,22 +879,62 @@ $("formUbic").onsubmit = async (e) => {
 };
 
 // ---------- Movimientos ----------
+let movRows = [];
+let movOrden = { key: "fecha", dir: -1 };   // por defecto: más recientes primero
+
 async function cargarMovimientos() {
   const { data, error } = await supabase.from("movimientos")
     .select("fecha_movimiento, tipo, producto_id, equipo_id, lote_id, cantidad_unidades, costo_unitario, ubicacion_origen_id, ubicacion_destino_id, solicitante, lotes(numero_lote), equipos(numero_serie)")
     .order("fecha_movimiento", { ascending: false }).limit(200);
   if (error) return alert(error.message);
   const prodMap = Object.fromEntries(productos.map(p => [p.id, p]));
-  $("tbMov").innerHTML = (data || []).map(m => {
+  movRows = (data || []).map(m => {
     const ubic = m.ubicacion_destino_id ?? m.ubicacion_origen_id;
-    return `<tr><td>${fmtFechaHora(m.fecha_movimiento)}</td>
-      <td><span class="badge b-${m.tipo}">${m.tipo}</span></td>
-      <td>${esc(prodMap[m.producto_id]?.nombre ?? "")}</td>
-      <td>${esc(m.equipos?.numero_serie ?? m.lotes?.numero_lote ?? "")}</td>
-      <td class="r">${m.cantidad_unidades}</td><td class="r">${money(m.costo_unitario)}</td>
-      <td>${esc(ubic ? ruta(ubic) : "")}</td><td>${esc(m.solicitante ?? "")}</td></tr>`;
-  }).join("") || `<tr><td colspan="8" class="gris">Sin movimientos.</td></tr>`;
+    return {
+      fecha: m.fecha_movimiento ?? "",
+      tipo: m.tipo ?? "",
+      producto: prodMap[m.producto_id]?.nombre ?? "",
+      serie: m.equipos?.numero_serie ?? m.lotes?.numero_lote ?? "",
+      cant: Number(m.cantidad_unidades) || 0,
+      costo: m.costo_unitario == null ? null : Number(m.costo_unitario),
+      ubic: ubic ? ruta(ubic) : "",
+      solic: m.solicitante ?? ""
+    };
+  });
+  renderMov();
 }
+
+function renderMov() {
+  const q = norm($("movBuscar").value).trim();
+  const { key, dir } = movOrden;
+  const lista = movRows
+    .filter(r => !q || norm(r.producto).includes(q))
+    .sort((a, b) => {
+      const va = a[key], vb = b[key];
+      if (va == null && vb == null) return 0;
+      if (va == null) return 1;          // los vacíos van al final
+      if (vb == null) return -1;
+      if (typeof va === "number") return (va - vb) * dir;
+      return String(va).localeCompare(String(vb), "es", { numeric: true, sensitivity: "base" }) * dir;
+    });
+  $("tbMov").innerHTML = lista.map(r => `<tr><td>${fmtFechaHora(r.fecha)}</td>
+      <td><span class="badge b-${r.tipo}">${esc(r.tipo)}</span></td>
+      <td>${esc(r.producto)}</td>
+      <td>${esc(r.serie)}</td>
+      <td class="r">${r.cant}</td><td class="r">${money(r.costo)}</td>
+      <td>${esc(r.ubic)}</td><td>${esc(r.solic)}</td></tr>`).join("")
+    || `<tr><td colspan="8" class="gris">Sin movimientos.</td></tr>`;
+  document.querySelectorAll("th.ord").forEach(th => {
+    th.querySelector(".flecha").textContent = th.dataset.key === key ? (dir > 0 ? "▲" : "▼") : "";
+  });
+}
+
+$("movBuscar").oninput = renderMov;
+document.querySelectorAll("th.ord").forEach(th => th.onclick = () => {
+  const k = th.dataset.key;
+  movOrden = movOrden.key === k ? { key: k, dir: -movOrden.dir } : { key: k, dir: 1 };
+  renderMov();
+});
 
 // ---------- Devoluciones: préstamos pendientes ----------
 async function cargarPendientes() {
