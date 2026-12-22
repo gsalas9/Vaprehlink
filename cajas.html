@@ -109,6 +109,13 @@ tbody tr:hover{background:#fafbfc}
   table{font-size:12px}
   th,td{padding:9px 6px}
 }
+.barra-rec{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+.barra-rec[hidden]{display:none}
+.sel-btn{background:none;border:1px solid #d1d5db;border-radius:6px;width:30px;height:28px;cursor:pointer;font-size:16px;line-height:1}
+.sel-btn.on{border-color:#16a34a;color:#16a34a}
+.user-link{background:none;border:none;color:#1b8ccf;cursor:pointer;font:inherit;padding:2px 4px;text-decoration:underline}
+tr.det>td{background:#f8fafc;padding:10px 14px}
+table.sub{width:100%;font-size:13px}
 </style>
 </head>
 <body>
@@ -122,10 +129,10 @@ tbody tr:hover{background:#fafbfc}
       <span class="it-ico">📂</span><span>Cajas abiertas</span>
       <span class="badge" id="badgeAbiertas">0</span>
     </div>
-    <div class="it on" data-v="cerradas">
+    <div class="it" id="navCerradas" data-v="cerradas">
       <span class="it-ico">🔒</span><span>Cajas cerradas</span>
     </div>
-    <div class="it" data-v="recaudadas">
+    <div class="it" id="navRecaudadas" data-v="recaudadas">
       <span class="it-ico">✅</span><span>Cajas recaudadas</span>
     </div>
 
@@ -159,7 +166,6 @@ tbody tr:hover{background:#fafbfc}
             <th class="num">Tarjeta</th>
             <th class="num">Transfer.</th>
             <th class="num">Yape</th>
-            <th class="num">Plin</th>
             <th class="num">Otros</th>
             <th class="num">Total</th>
             <th></th>
@@ -178,6 +184,11 @@ tbody tr:hover{background:#fafbfc}
           <h1>Cajas cerradas</h1>
           <p>Historial de cierres de la sucursal, del más reciente al más antiguo.</p>
         </div>
+      </div>
+      <div class="barra-rec" id="barraRec" hidden>
+        <span id="cntSel">0 seleccionada(s)</span>
+        <button class="btn" id="btnSelTodas">Seleccionar todas</button>
+        <button class="btn verde" id="btnRecaudarVarias" disabled>Recaudar seleccionadas</button>
       </div>
       <div class="filtros">
         <div class="input-wrap">
@@ -224,13 +235,15 @@ tbody tr:hover{background:#fafbfc}
       <table>
         <thead>
           <tr>
-            <th>Usuario</th>
-            <th>Abierta</th>
-            <th>Cerrada</th>
             <th>Recaudada</th>
-            <th class="num">Recaudado</th>
-            <th class="num">Fondo fijo</th>
-            <th></th>
+            <th>Cajas</th>
+            <th>Usuarios</th>
+            <th class="num">Efectivo</th>
+            <th class="num">Tarjeta</th>
+            <th class="num">Transfer.</th>
+            <th class="num">Yape</th>
+            <th class="num">Otros</th>
+            <th class="num">Total</th>
           </tr>
         </thead>
         <tbody id="tbodyRecaudadas"></tbody>
@@ -292,15 +305,17 @@ const METODOS = [
   ["efectivo", "Efectivo"],
   ["tarjeta", "Tarjeta"],
   ["transferencia", "Transfer."],
-  ["yape", "Yape"],
-  ["plin", "Plin"]
+  ["yape", "Yape"]
 ];
 // Cualquier otro método cae en "otros"
 
 let uid = null;
 let usuarioActual = null;
 let esAdmin = false;
-let vista = "cerradas";
+let vista = "abiertas";
+let seleccionadas = new Set();   // cajas cerradas marcadas para recaudar en lote
+let expandidos = new Set();      // usuarios desplegados en cajas recaudadas
+let listaCerradasVisibles = [];
 let cajasData = [];
 let pagosPorCaja = {}; // caja_id -> array de { metodo_pago, monto }
 
@@ -343,6 +358,11 @@ async function init() {
   uid = user?.id2 ?? null;
   esAdmin = ["admin", "administrador"].includes(String(user?.rol ?? "").toLowerCase());
 
+  if (!esAdmin) {
+    // Cajas cerradas y recaudadas: solo administradores
+    $("navCerradas").style.display = "none";
+    $("navRecaudadas").style.display = "none";
+  }
   const qv = new URLSearchParams(location.search).get("v");
   if (["abiertas", "cerradas", "recaudadas", "mi"].includes(qv)) vista = qv;
 
@@ -358,6 +378,7 @@ function configurarNav() {
 }
 
 function cambiarVista(v) {
+  if (!esAdmin && (v === "cerradas" || v === "recaudadas")) v = "abiertas";
   vista = v;
   document.querySelectorAll(".side .it").forEach((it) => {
     it.classList.toggle("on", it.dataset.v === v);
@@ -371,6 +392,7 @@ function cambiarVista(v) {
   else if (v === "abiertas") renderAbiertas();
   else if (v === "cerradas") renderCerradas();
   else if (v === "recaudadas") renderRecaudadas();
+  actualizarBarraRec();
 }
 
 // ---------- Carga de datos ----------
@@ -389,11 +411,11 @@ async function cargarCajas() {
 
   // Pagos agrupados por caja (para cajas abiertas)
   pagosPorCaja = {};
-  const abiertasIds = cajasData.filter((c) => c.estado === "abierta").map((c) => c.caja_id);
-  if (abiertasIds.length) {
+  const idsPagos = cajasData.filter((c) => c.estado === "abierta" || esAdmin).map((c) => c.caja_id);
+  if (idsPagos.length) {
     const { data: pagos } = await supabase.from("pagos")
       .select("caja_id, metodo_pago, monto, estado")
-      .in("caja_id", abiertasIds)
+      .in("caja_id", idsPagos)
       .eq("estado", "confirmado");
     (pagos || []).forEach((p) => {
       (pagosPorCaja[p.caja_id] ??= []).push(p);
@@ -410,9 +432,9 @@ function actualizarBadge() {
   el.style.display = n ? "" : "none";
 }
 
-// Devuelve { efectivo, tarjeta, transferencia, yape, plin, otros, total }
+// Devuelve { efectivo, tarjeta, transferencia, yape, otros, total }
 function totalesPorMetodo(cajaId) {
-  const t = { efectivo: 0, tarjeta: 0, transferencia: 0, yape: 0, plin: 0, otros: 0, total: 0 };
+  const t = { efectivo: 0, tarjeta: 0, transferencia: 0, yape: 0, otros: 0, total: 0 };
   const pagos = pagosPorCaja[cajaId] || [];
   pagos.forEach((p) => {
     const m = Number(p.monto) || 0;
@@ -440,7 +462,6 @@ function renderAbiertas() {
       <td class="num">${soles(t.tarjeta)}</td>
       <td class="num">${soles(t.transferencia)}</td>
       <td class="num">${soles(t.yape)}</td>
-      <td class="num">${soles(t.plin)}</td>
       <td class="num">${soles(t.otros)}</td>
       <td class="num"><b>${soles(t.total)}</b></td>
       <td class="acc">
@@ -465,59 +486,100 @@ function renderCerradas() {
   const q2 = $("fBuscar").value.trim().toLowerCase();
 
   lista = lista.filter((c) => {
-    if (q) {
-      const t = nombreUsuario(c.usuario).toLowerCase();
-      if (!t.includes(q)) return false;
-    }
+    if (q && !nombreUsuario(c.usuario).toLowerCase().includes(q)) return false;
     if (fCierre && fechaInput(c.fecha_cierre) !== fCierre) return false;
     if (fApertura && fechaInput(c.fecha_apertura) !== fApertura) return false;
-    if (q2) {
-      const t = `${nombreUsuario(c.usuario)} ${c.caja_id}`.toLowerCase();
-      if (!t.includes(q2)) return false;
-    }
+    if (q2 && !`${nombreUsuario(c.usuario)} ${c.caja_id}`.toLowerCase().includes(q2)) return false;
     return true;
   });
+  listaCerradasVisibles = lista;
 
-  $("tbodyCerradas").innerHTML = lista.map((c) => `
+  $("tbodyCerradas").innerHTML = lista.map((c) => {
+    const marcada = seleccionadas.has(c.caja_id);
+    return `
     <tr>
       <td>${cajeroHtml(c)}</td>
       <td>${fechaCorta(c.fecha_apertura)}</td>
       <td>${fechaCorta(c.fecha_cierre)}</td>
       <td class="num">${soles(c.total_recaudado)}</td>
       <td class="num">${soles(c.monto_inicial)}</td>
-      <td class="acc">
-        <button title="Ver detalle" data-ver="${c.caja_id}">👁</button>
-        <button title="Imprimir" data-print="${c.caja_id}">🖨</button>
-        ${esAdmin
-          ? `<button title="Marcar como recaudada" data-recaudar="${c.caja_id}">✅</button>` : ""}
-      </td>
-    </tr>
-  `).join("");
+      <td class="acc"><button class="sel-btn ${marcada ? "on" : ""}" title="${marcada ? "Quitar de la selección" : "Seleccionar"}" data-sel="${c.caja_id}">${marcada ? "☑" : "☐"}</button></td>
+    </tr>`;
+  }).join("");
 
-  $("vacioCerradas").textContent = lista.length
-    ? "" : "No hay cajas cerradas con estos filtros.";
+  $("vacioCerradas").textContent = lista.length ? "" : "No hay cajas cerradas con estos filtros.";
   $("vacioCerradas").style.display = lista.length ? "none" : "";
+  actualizarBarraRec();
 }
 
+function actualizarBarraRec() {
+  $("barraRec").hidden = !(vista === "cerradas" && esAdmin);
+  $("cntSel").textContent = `${seleccionadas.size} seleccionada(s)`;
+  $("btnRecaudarVarias").disabled = seleccionadas.size === 0;
+}
+
+// ---------- Cajas recaudadas: una línea por recaudación conjunta ----------
 function renderRecaudadas() {
-  const lista = cajasData.filter((c) => c.estado === "recaudada")
-    .sort((a, b) => new Date(b.fecha_recaudacion) - new Date(a.fecha_recaudacion));
+  const grupos = new Map();
+  cajasData.filter((c) => c.estado === "recaudada").forEach((c) => {
+    // Cajas recaudadas juntas comparten grupo; las anteriores quedan solas
+    const key = c.recaudacion_grupo ?? `caja-${c.caja_id}`;
+    if (!grupos.has(key)) grupos.set(key, { key, cajas: [], fecha: c.fecha_recaudacion });
+    const g = grupos.get(key);
+    g.cajas.push(c);
+    if (new Date(c.fecha_recaudacion) > new Date(g.fecha)) g.fecha = c.fecha_recaudacion;
+  });
+  const lista = [...grupos.values()].sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
 
-  $("tbodyRecaudadas").innerHTML = lista.map((c) => `
-    <tr>
-      <td>${cajeroHtml(c)}</td>
-      <td>${fechaCorta(c.fecha_apertura)}</td>
-      <td>${fechaCorta(c.fecha_cierre)}</td>
-      <td>${fechaCorta(c.fecha_recaudacion)}</td>
-      <td class="num">${soles(c.total_recaudado)}</td>
-      <td class="num">${soles(c.monto_inicial)}</td>
-      <td class="acc">
-        <button title="Ver detalle" data-ver="${c.caja_id}">👁</button>
-        <button title="Imprimir" data-print="${c.caja_id}">🖨</button>
-      </td>
-    </tr>
-  `).join("");
+  const html = lista.map((g) => {
+    // Resumen acumulado por medio de pago
+    const t = { efectivo: 0, tarjeta: 0, transferencia: 0, yape: 0, otros: 0, total: 0 };
+    g.cajas.forEach((c) => {
+      const x = totalesPorMetodo(c.caja_id);
+      Object.keys(t).forEach((k) => { t[k] += x[k] || 0; });
+    });
+    // Usuarios de la recaudación (cada nombre despliega sus cajas)
+    const usuarios = new Map();
+    g.cajas.forEach((c) => {
+      if (!usuarios.has(c.usuario_id)) usuarios.set(c.usuario_id, { id: c.usuario_id, nombre: nombreUsuario(c.usuario), cajas: [] });
+      usuarios.get(c.usuario_id).cajas.push(c);
+    });
+    const nombres = [...usuarios.values()].map((u) => {
+      const k = `${g.key}|${u.id}`;
+      return `<button class="user-link" data-user="${esc(k)}">${expandidos.has(k) ? "▾" : "▸"} ${esc(u.nombre)}</button>`;
+    }).join(" ");
 
+    const resumen = `<tr>
+      <td>${fechaCorta(g.fecha)}</td>
+      <td>${g.cajas.length} caja(s)</td>
+      <td>${nombres}</td>
+      <td class="num">${soles(t.efectivo)}</td>
+      <td class="num">${soles(t.tarjeta)}</td>
+      <td class="num">${soles(t.transferencia)}</td>
+      <td class="num">${soles(t.yape)}</td>
+      <td class="num">${soles(t.otros)}</td>
+      <td class="num"><b>${soles(t.total)}</b></td>
+    </tr>`;
+
+    const detalles = [...usuarios.values()]
+      .filter((u) => expandidos.has(`${g.key}|${u.id}`))
+      .map((u) => `<tr class="det"><td colspan="9"><table class="sub">
+        <thead><tr><th>Usuario</th><th>Abierta</th><th>Cerrada</th><th>Recaudada</th><th class="num">Recaudado</th><th class="num">Fondo fijo</th><th></th></tr></thead>
+        <tbody>${u.cajas.map((c) => `<tr>
+          <td>${esc(u.nombre)} <span class="cajero-id">Caja #${c.caja_id}</span></td>
+          <td>${fechaCorta(c.fecha_apertura)}</td>
+          <td>${fechaCorta(c.fecha_cierre)}</td>
+          <td>${fechaCorta(c.fecha_recaudacion)}</td>
+          <td class="num">${soles(c.total_recaudado)}</td>
+          <td class="num">${soles(c.monto_inicial)}</td>
+          <td class="acc"><button title="Ver detalle" data-ver="${c.caja_id}">👁</button></td>
+        </tr>`).join("")}</tbody>
+      </table></td></tr>`).join("");
+
+    return resumen + detalles;
+  }).join("");
+
+  $("tbodyRecaudadas").innerHTML = html;
   $("vacioRecaudadas").textContent = lista.length ? "" : "No hay cajas recaudadas.";
   $("vacioRecaudadas").style.display = lista.length ? "none" : "";
 }
@@ -602,6 +664,19 @@ async function recaudarCaja(cajaId) {
     { p_caja_id: cajaId });
   if (error) return toast("Error: " + error.message, "err");
   toast("Caja marcada como recaudada.", "ok");
+  await cargarCajas();
+  cambiarVista(vista);
+}
+
+async function recaudarVarias() {
+  const ids = [...seleccionadas];
+  if (!ids.length) return;
+  const total = ids.reduce((s, id) => s + Number(cajasData.find((c) => c.caja_id === id)?.total_recaudado || 0), 0);
+  if (!confirm(`¿Recaudar ${ids.length} caja(s) juntas por ${soles(total)}? Esta acción las finaliza.`)) return;
+  const { error } = await supabase.rpc("recaudar_cajas", { p_caja_ids: ids });
+  if (error) return toast("Error: " + error.message, "err");
+  toast(`${ids.length} caja(s) recaudadas juntas.`, "ok");
+  seleccionadas.clear();
   await cargarCajas();
   cambiarVista(vista);
 }
@@ -706,6 +781,24 @@ function imprimirCaja(cajaId) {
 
 // ---------- Eventos ----------
 document.addEventListener("click", async (e) => {
+  const selBtn = e.target.closest("[data-sel]");
+  if (selBtn) {
+    const id = Number(selBtn.dataset.sel);
+    seleccionadas.has(id) ? seleccionadas.delete(id) : seleccionadas.add(id);
+    return renderCerradas();
+  }
+  const userBtn = e.target.closest("[data-user]");
+  if (userBtn) {
+    const k = userBtn.dataset.user;
+    expandidos.has(k) ? expandidos.delete(k) : expandidos.add(k);
+    return renderRecaudadas();
+  }
+  if (e.target.closest("#btnSelTodas")) {
+    listaCerradasVisibles.forEach((c) => seleccionadas.add(c.caja_id));
+    return renderCerradas();
+  }
+  if (e.target.closest("#btnRecaudarVarias")) return recaudarVarias();
+
   const ver = e.target.closest("[data-ver]");
   if (ver) return verDetalle(Number(ver.dataset.ver));
 
