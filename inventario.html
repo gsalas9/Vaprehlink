@@ -50,6 +50,18 @@ label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#4b5563}
 .b-pendiente{background:#fee2e2;color:#991b1b}.b-parcial{background:#fef9c3;color:#854d0e}
 .b-atendida{background:#dcfce7;color:#166534}.b-archivada{background:#e5e7eb;color:#374151}
 .on-row{background:#eef4ff}
+/* Ingreso: más compacto para que no aparezca barra lateral */
+#ingWrap .grid{gap:8px 10px}
+#ingWrap .card{padding:12px}
+#ingWrap .sec{margin-bottom:6px!important}
+#ingWrap .card > div[style*="margin-bottom:10px"]{margin-bottom:6px!important}
+.ing-tabla{font-size:12px}
+.ing-tabla th,.ing-tabla td{padding:4px 5px}
+.ing-tabla th{font-size:11px}
+.ing-tabla .inp{height:28px;font-size:12px;padding:0 6px}
+.ing-tabla select[data-f='ubic']{width:130px}
+.ing-tabla .gris{font-size:11px}
+.ing-tabla .quitar{height:24px;width:24px;padding:0;line-height:1;font-size:12px;color:#b91c1c;border-color:#fca5a5}
 </style>
 </head>
 <body>
@@ -100,8 +112,8 @@ label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#4b5563}
       <div class="card">
         <div class="sec" style="margin-bottom:10px">2. Productos de la factura</div>
         <div style="overflow-x:auto">
-          <table>
-            <thead><tr><th>Producto</th><th>Ubicación destino</th><th>Cantidad / series</th><th>Costo total (S/.)</th><th class="r">Costo unit.</th><th>Lote</th><th>Vencimiento</th><th>Quitar</th></tr></thead>
+          <table class="ing-tabla">
+            <thead><tr><th>Producto</th><th>Ubicación destino</th><th>Cantidad / series</th><th>Costo total (S/.)</th><th class="r">Costo unit.</th><th>Lote</th><th>Vencimiento</th><th></th></tr></thead>
             <tbody id="ingFilas"></tbody>
           </table>
         </div>
@@ -650,18 +662,18 @@ async function elegirProdFila(tr, p) {
 function agregarFila() {
   const tr = document.createElement("tr");
   tr.innerHTML = `
-    <td style="min-width:230px"><div class="buscar"><input class="inp" data-f="prod" data-keep placeholder="Nombre o código" autocomplete="off"><div class="res"></div></div><div class="gris" data-f="pinfo" style="margin-top:4px"></div></td>
-    <td style="min-width:190px"><select class="inp" data-f="ubic">${opcionesUbicIng()}</select></td>
-    <td style="min-width:160px">
+    <td style="min-width:170px"><div class="buscar"><input class="inp" data-f="prod" data-keep placeholder="Nombre o código" autocomplete="off"><div class="res"></div></div><div class="gris" data-f="pinfo" style="margin-top:4px"></div></td>
+    <td><select class="inp" data-f="ubic">${opcionesUbicIng()}</select></td>
+    <td style="min-width:110px">
       <input class="inp" data-f="cant" type="number" min="0.01" step="0.01" placeholder="Cantidad">
       <select class="inp oculto" data-f="modo" style="margin-top:4px;height:28px;font-size:11px;padding:0 6px"><option value="pres">Presentación</option><option value="unid">Unidad</option></select>
       <input class="inp oculto" data-f="series" placeholder="Series separadas por coma">
     </td>
-    <td style="min-width:110px"><input class="inp" data-f="costo" type="number" min="0" step="0.01" placeholder="0.00"></td>
+    <td style="min-width:80px"><input class="inp" data-f="costo" type="number" min="0" step="0.01" placeholder="0.00"></td>
     <td class="r" data-f="unit" style="white-space:nowrap">—</td>
-    <td style="min-width:110px"><input class="inp" data-f="lote" placeholder="Opcional"></td>
-    <td style="min-width:140px"><input class="inp" data-f="venc" type="date"></td>
-    <td><button type="button" class="btn" data-f="del" title="Quitar esta fila" style="color:#b91c1c;border-color:#fca5a5">Quitar</button></td>`;
+    <td style="min-width:90px"><input class="inp" data-f="lote" placeholder="Opcional"></td>
+    <td style="min-width:120px"><input class="inp" data-f="venc" type="date"></td>
+    <td><button type="button" class="btn quitar" data-f="del" title="Quitar esta fila">✕</button></td>`;
   $("ingFilas").appendChild(tr);
   buscador(tr.querySelector("[data-f='prod']"), tr.querySelector(".res"),
     (q) => productos.filter(p => coincide(q, [p.nombre, p.codigo_interno, p.marca])),
