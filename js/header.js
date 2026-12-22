@@ -76,6 +76,7 @@ cont.innerHTML = `
   <a href="${raiz}pacientes.html" class="hdr-item ${actual === "pacientes.html" ? "on" : ""}">Pacientes</a>
   <a href="${raiz}cajas.html" class="hdr-item ${actual === "cajas.html" ? "on" : ""}">Cajas</a>
   <a href="${raiz}laboratorios.html" class="hdr-item ${actual === "laboratorios.html" ? "on" : ""}">Lab</a>
+  <a href="${raiz}inventario.html" class="hdr-item ${actual === "inventario.html" ? "on" : ""}">Inv</a>
   <div class="dd ${enAdministracion ? "on" : ""}">
     <span class="hdr-item">Administración ▾</span>
     <div class="dd-menu">${ADMIN.map(([f, t]) => enlace("admin/" + f, t)).join("")}</div>
