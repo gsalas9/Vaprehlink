@@ -449,19 +449,8 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ---------- Registrar ----------
-// Costo unitario = costo total ÷ unidades por presentación del producto
-const calcularCostoUnitario = (total, p = prod) => {
-  const div = Number(p?.presentacion_en_unidades) || 1;
-  return Math.round((total / div) * 100) / 100;
-};
-const actualizarCostoUnit = () => {
-  const div = Number(prod?.presentacion_en_unidades) || 1;
-  const txt = (total) => `Costo unitario: S/.${calcularCostoUnitario(total).toFixed(2)} (costo total ÷ ${div} por presentación)`;
-  $("unitCons").textContent = prod && $("costo").value !== "" ? txt(Number($("costo").value)) : "";
-  $("totalEq").textContent = prod && $("costoUnit").value !== "" ? txt(Number($("costoUnit").value)) : "";
-};
-$("costo").addEventListener("input", actualizarCostoUnit);
-$("costoUnit").addEventListener("input", actualizarCostoUnit);
+// Costo unitario = costo total ÷ cantidad en unidades (cantidad × presentación si se ingresó en presentaciones)
+const calcularCostoUnitario = (total, unidades) => unidades > 0 ? total / unidades : 0;
 
 $("form").onsubmit = async (e) => {
   e.preventDefault();
@@ -479,40 +468,6 @@ $("form").onsubmit = async (e) => {
     const ubicO = Number($("ubicOrig").value) || null;
     const cant = Number($("cant").value);
     const costo = $("costo").value === "" ? null : Number($("costo").value);
-
-    if (tipo === "ingreso") {
-      if (!prod) throw new Error("Seleccione un producto");
-      if (!ubicD) throw new Error("Seleccione la ubicación de destino");
-      if (prod.tipo === "consumible") {
-        if (!(cant > 0)) throw new Error("Ingrese la cantidad");
-        if ($("costo").value === "") throw new Error("Ingrese el costo total");
-        if (!$("factura").value.trim()) throw new Error("Ingrese el número de factura");
-        const { error } = await supabase.rpc("inv_ingreso_consumible", {
-          p_producto: prod.id, p_lote: $("lote").value.trim() || null, p_vencimiento: $("venc").value || null,
-          p_cant_pres: modo === "pres" ? cant : null, p_cant_unid: modo === "unid" ? cant : null,
-          p_costo_total: costo, p_ubicacion: ubicD, p_proveedor: Number($("prov").value) || null,
-          p_factura: $("factura").value.trim() || null, p_solicitante: solic, p_responsable: resp, p_obs: obs
-        });
-        if (error) throw error;
-        msg.textContent = `✔ Ingreso registrado: ${prod.nombre}`;
-      } else {
-        const series = $("series").value.split("\n").map(s => s.trim()).filter(Boolean);
-        if (!series.length) throw new Error("Ingrese al menos un número de serie");
-        if ($("costoUnit").value === "") throw new Error("Ingrese el costo total");
-        if (!$("factura2").value.trim()) throw new Error("Ingrese el número de factura");
-        const costoUnit = calcularCostoUnitario(Number($("costoUnit").value)) || null;
-        for (const s of series) {
-          const { error } = await supabase.rpc("inv_ingreso_equipo", {
-            p_producto: prod.id, p_serie: s, p_costo: costoUnit, p_ubicacion: ubicD,
-            p_proveedor: Number($("prov").value) || null, p_factura: $("factura2").value.trim() || null,
-            p_solicitante: solic, p_responsable: resp, p_obs: obs
-          });
-          if (error) throw new Error(`Serie ${s}: ${error.message}`);
-        }
-        msg.textContent = `✔ ${series.length} equipo(s) registrado(s)`;
-        $("series").value = ""; $("costoUnit").value = ""; actualizarCostoUnit();
-      }
-    }
 
     if (tipo === "salida") {
       if (!prod) throw new Error("Seleccione un producto");
@@ -551,7 +506,6 @@ $("form").onsubmit = async (e) => {
     // Para ir rápido: se limpian cantidades y datos del movimiento; se conservan ubicación y responsable
     $("cant").value = ""; $("costo").value = ""; $("lote").value = ""; $("venc").value = "";
     $("obs").value = "";
-    actualizarCostoUnit();
     $("prodBuscar").focus();
     cargarMovimientos();
   } catch (err) {
@@ -575,10 +529,32 @@ function totalIng() {
   $("totalIng").textContent = "S/." + s.toFixed(2);
 }
 
+// Unidades totales de la fila: consumible = cantidad (× presentación si se ingresó en presentaciones); equipo = nº de series × presentación
+function unidadesFila(tr) {
+  const p = tr.prod;
+  if (!p) return 0;
+  const campo = (f) => tr.querySelector(`[data-f='${f}']`);
+  const pres = Number(p.presentacion_en_unidades) || 1;
+  if (p.tipo === "consumible") {
+    const cant = Number(campo("cant").value) || 0;
+    return campo("modo").value === "pres" ? cant * pres : cant;
+  }
+  const n = campo("series").value.split(/[,\n]/).map(s => s.trim()).filter(Boolean).length;
+  return n * pres;
+}
+
 function actualizarFila(tr) {
   const c = tr.querySelector("[data-f='costo']").value;
-  tr.querySelector("[data-f='unit']").textContent = tr.prod && c !== "" ? "S/." + calcularCostoUnitario(Number(c), tr.prod).toFixed(2) : "—";
+  const u = unidadesFila(tr);
+  const unit = calcularCostoUnitario(Number(c), u);
+  tr.querySelector("[data-f='unit']").textContent = tr.prod && c !== "" && u > 0 ? "S/." + unit.toFixed(2) : "—";
 }
+
+// Una fila sin datos se ignora al registrar
+const filaVacia = (tr) => !tr.prod && ["prod", "cant", "costo", "series", "lote", "venc"]
+  .every(f => !tr.querySelector(`[data-f='${f}']`).value.trim());
+
+function nuevasFilas(n) { for (let i = 0; i < n; i++) agregarFila(); }
 
 async function elegirProdFila(tr, p) {
   tr.prod = p;
@@ -603,7 +579,7 @@ function agregarFila() {
     <td style="min-width:190px"><select class="inp" data-f="ubic">${opcionesUbicIng()}</select></td>
     <td style="min-width:160px">
       <input class="inp" data-f="cant" type="number" min="0.01" step="0.01" placeholder="Cantidad">
-      <select class="inp oculto" data-f="modo" style="margin-top:4px"><option value="pres">presentaciones</option><option value="unid">unidades</option></select>
+      <select class="inp oculto" data-f="modo" style="margin-top:4px;height:28px;font-size:11px;padding:0 6px"><option value="pres">Presentación</option><option value="unid">Unidad</option></select>
       <input class="inp oculto" data-f="series" placeholder="Series separadas por coma">
     </td>
     <td style="min-width:110px"><input class="inp" data-f="costo" type="number" min="0" step="0.01" placeholder="0.00"></td>
@@ -617,7 +593,9 @@ function agregarFila() {
     (p) => `${esc(p.nombre)} <span class="gris">· ${esc(p.codigo_interno)} · ${p.tipo}</span>`,
     (p) => elegirProdFila(tr, p));
   tr.querySelector("[data-f='costo']").addEventListener("input", () => { actualizarFila(tr); totalIng(); });
-  tr.querySelector("[data-f='del']").onclick = () => { tr.remove(); if (!$("ingFilas").children.length) agregarFila(); totalIng(); };
+  ["cant", "series"].forEach(f => tr.querySelector(`[data-f='${f}']`).addEventListener("input", () => actualizarFila(tr)));
+  tr.querySelector("[data-f='modo']").addEventListener("change", () => actualizarFila(tr));
+  tr.querySelector("[data-f='del']").onclick = () => { tr.remove(); if (!$("ingFilas").children.length) nuevasFilas(5); totalIng(); };
   return tr;
 }
 
@@ -638,7 +616,7 @@ function leerFila(tr, n) {
   }
   const series = campo("series").value.split(/[,\n]/).map(s => s.trim()).filter(Boolean);
   if (!series.length) throw new Error(`Fila ${n} (${p.nombre}): ingrese los números de serie`);
-  return { tr, tipo: "equipo", p, ubic, series, costo, costoU: calcularCostoUnitario(costo, p) };
+  return { tr, tipo: "equipo", p, ubic, series, costo, costoU: calcularCostoUnitario(costo, unidadesFila(tr)) };
 }
 
 async function guardarFila(d, c) {
@@ -681,10 +659,12 @@ async function guardarIngreso() {
     // Fecha, crédito y motivo se guardan en las observaciones de cada movimiento
     c.obs = `Factura ${c.nro} · Fecha ${c.fecha} · Crédito ${c.dias} día(s) · Motivo: ${c.motivo}`;
 
-    const trs = [...$("ingFilas").querySelectorAll("tr")];
-    if (!trs.length) throw new Error("Agregue al menos un producto");
-    // Se valida todo antes de guardar nada
-    const datos = trs.map((tr, i) => leerFila(tr, i + 1));
+    // Las filas vacías se ignoran; se valida todo antes de guardar nada
+    const datos = [];
+    [...$("ingFilas").querySelectorAll("tr")].forEach((tr, i) => {
+      if (!filaVacia(tr)) datos.push(leerFila(tr, i + 1));
+    });
+    if (!datos.length) throw new Error("Ingrese al menos un producto");
 
     let guardadas = 0;
     for (const [i, d] of datos.entries()) {
@@ -700,7 +680,8 @@ async function guardarIngreso() {
     msg.textContent = `✔ Factura ${c.nro} registrada: ${datos.length} producto(s)`;
     // Se limpia el encabezado para la siguiente factura; proveedor y motivo se conservan
     $("fNro").value = ""; $("fFecha").value = ""; $("fDias").value = "0";
-    if (!$("ingFilas").children.length) agregarFila();
+    $("ingFilas").innerHTML = "";
+    nuevasFilas(5);
     totalIng();
     await cargarEquipos(); cargarMovimientos();
     $("fNro").focus();
@@ -825,7 +806,7 @@ document.querySelectorAll(".tab").forEach(b => b.onclick = async () => {
 // ---------- Inicio ----------
 (async () => {
   await cargarCatalogos();
-  if (!$("ingFilas").children.length) agregarFila();
+  if (!$("ingFilas").children.length) nuevasFilas(5);
   await cargarEquipos();
   mostrarCampos();
   renderProductos(); renderUbicaciones();
