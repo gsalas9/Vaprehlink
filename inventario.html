@@ -70,7 +70,36 @@ label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#4b5563}
       <button class="seg" data-tipo="devolucion">Devolución<small>4</small></button>
     </div>
 
-    <form class="card" id="form" autocomplete="off">
+    <!-- INGRESO POR FACTURA: encabezado + productos -->
+    <div id="ingWrap">
+      <div class="card" style="margin-bottom:12px">
+        <div class="sec" style="margin-bottom:10px">1. Datos de la factura</div>
+        <div class="grid">
+          <label class="dos">Proveedor *<select class="inp" id="fProv"></select></label>
+          <label>Nro. factura *<input class="inp" id="fNro"></label>
+          <label>Fecha de factura *<input class="inp" id="fFecha" type="date"></label>
+          <label>Días de crédito<input class="inp" id="fDias" type="number" min="0" step="1" value="0"></label>
+          <label>Motivo de ingreso<select class="inp" id="fMotivo"><option>Compra</option><option>Donación</option><option>Reposición</option><option>Otro</option></select></label>
+        </div>
+      </div>
+      <div class="card">
+        <div class="sec" style="margin-bottom:10px">2. Productos de la factura</div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>Producto</th><th>Ubicación destino</th><th>Cantidad / series</th><th>Costo total (S/.)</th><th class="r">Costo unit.</th><th>Lote</th><th>Vencimiento</th><th></th></tr></thead>
+            <tbody id="ingFilas"></tbody>
+          </table>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;flex-wrap:wrap;gap:10px">
+          <button class="btn" type="button" id="addFila">+ Agregar producto</button>
+          <div><span class="gris">Total factura:</span> <b id="totalIng">S/.0.00</b></div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn azul" type="button" id="guardarIng">Registrar factura</button></div>
+        <div class="msg" id="msgIng"></div>
+      </div>
+    </div>
+
+    <form class="card oculto" id="form" autocomplete="off">
       <div class="grid">
         <!-- Producto (ingreso y salida) -->
         <div class="buscar full g-prod">
@@ -278,6 +307,8 @@ function renderSelects() {
   $("prov").innerHTML = `<option value="">—</option>` + proveedores.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join("");
   const opcUs = usuarios.map(u => `<option value="${u.id2}">${esc(u.apellidos)} ${esc(u.nombres)}</option>`).join("");
   $("solic").innerHTML = `<option value="">— Seleccionar usuario —</option>` + opcUs;
+  $("fProv").innerHTML = `<option value="">— Seleccionar proveedor —</option>` + proveedores.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join("");
+  refrescarUbicIng();
 }
 
 // ---------- Buscadores con Enter ----------
@@ -290,7 +321,8 @@ const coincide = (q, campos) => {
 };
 
 function buscador(inputId, resId, obtenerLista, pintar, alElegir) {
-  const input = $(inputId), res = $(resId);
+  const input = typeof inputId === "string" ? $(inputId) : inputId;
+  const res = typeof resId === "string" ? $(resId) : resId;
   let items = [], activo = 0;
   // Se ejecuta en cada tecla: la lista se actualiza sin tener que presionar nada
   const abrir = () => {
@@ -303,7 +335,7 @@ function buscador(inputId, resId, obtenerLista, pintar, alElegir) {
     }
     res.style.display = res.innerHTML ? "block" : "none";
   };
-  const elegir = (i) => { if (items[i]) { alElegir(items[i]); input.value = ""; res.style.display = "none"; } };
+  const elegir = (i) => { if (items[i]) { alElegir(items[i]); if (!input.hasAttribute("data-keep")) input.value = ""; res.style.display = "none"; } };
   input.addEventListener("input", abrir);
   input.addEventListener("focus", abrir);
   input.addEventListener("keydown", (e) => {
@@ -368,6 +400,9 @@ async function prellenarEquipo() {
 
 // ---------- Mostrar solo los campos que corresponden ----------
 function mostrarCampos() {
+  const esIngreso = tipo === "ingreso";
+  $("form").classList.toggle("oculto", esIngreso);
+  $("ingWrap").classList.toggle("oculto", !esIngreso);
   const esConsumible = prod?.tipo === "consumible";
   const esEquipoIngreso = tipo === "ingreso" && prod && !esConsumible;
   document.querySelectorAll(".g-prod").forEach(el => el.classList.toggle("oculto", tipo === "prestamo" || tipo === "devolucion"));
@@ -398,7 +433,7 @@ function setTipo(t) {
   document.querySelectorAll(".seg").forEach(x => x.classList.toggle("on", x.dataset.tipo === t));
   prod = null; eq = null; $("prodSel").textContent = ""; $("eqSel").textContent = "";
   mostrarCampos();
-  $("prodBuscar").focus();
+  if (t === "ingreso") $("fNro").focus(); else $("prodBuscar").focus();
 }
 document.querySelectorAll(".modo button").forEach(b => b.onclick = () => {
   modo = b.dataset.modo;
@@ -415,8 +450,8 @@ document.addEventListener("keydown", (e) => {
 
 // ---------- Registrar ----------
 // Costo unitario = costo total ÷ unidades por presentación del producto
-const calcularCostoUnitario = (total) => {
-  const div = Number(prod?.presentacion_en_unidades) || 1;
+const calcularCostoUnitario = (total, p = prod) => {
+  const div = Number(p?.presentacion_en_unidades) || 1;
   return Math.round((total / div) * 100) / 100;
 };
 const actualizarCostoUnit = () => {
@@ -526,6 +561,159 @@ $("form").onsubmit = async (e) => {
     btn.disabled = false;
   }
 };
+
+// ---------- Ingreso por factura (encabezado + productos) ----------
+const opcionesUbicIng = () => `<option value="">— Elegir —</option>` + ubicaciones.map(u => `<option value="${u.id}">${esc(ruta(u.id))}</option>`).join("");
+
+function refrescarUbicIng() {
+  document.querySelectorAll("#ingFilas [data-f='ubic']").forEach(s => { const v = s.value; s.innerHTML = opcionesUbicIng(); s.value = v; });
+}
+
+function totalIng() {
+  let s = 0;
+  document.querySelectorAll("#ingFilas [data-f='costo']").forEach(i => { if (i.value !== "") s += Number(i.value); });
+  $("totalIng").textContent = "S/." + s.toFixed(2);
+}
+
+function actualizarFila(tr) {
+  const c = tr.querySelector("[data-f='costo']").value;
+  tr.querySelector("[data-f='unit']").textContent = tr.prod && c !== "" ? "S/." + calcularCostoUnitario(Number(c), tr.prod).toFixed(2) : "—";
+}
+
+async function elegirProdFila(tr, p) {
+  tr.prod = p;
+  const campo = (f) => tr.querySelector(`[data-f='${f}']`);
+  campo("prod").value = p.nombre;
+  const esEquipo = p.tipo !== "consumible";
+  campo("pinfo").textContent = `${p.codigo_interno} · ${p.tipo} · ${p.presentacion_en_unidades} por presentación`;
+  campo("cant").classList.toggle("oculto", esEquipo);
+  campo("modo").classList.toggle("oculto", esEquipo);
+  campo("series").classList.toggle("oculto", !esEquipo);
+  campo("lote").disabled = esEquipo; campo("venc").disabled = esEquipo;
+  if (esEquipo) { campo("lote").value = ""; campo("venc").value = ""; }
+  actualizarFila(tr); totalIng();
+  const u = await ultimaUbicacionProducto(p.id);
+  if (u) campo("ubic").value = String(u);
+}
+
+function agregarFila() {
+  const tr = document.createElement("tr");
+  tr.innerHTML = `
+    <td style="min-width:230px"><div class="buscar"><input class="inp" data-f="prod" data-keep placeholder="Nombre o código" autocomplete="off"><div class="res"></div></div><div class="gris" data-f="pinfo" style="margin-top:4px"></div></td>
+    <td style="min-width:190px"><select class="inp" data-f="ubic">${opcionesUbicIng()}</select></td>
+    <td style="min-width:160px">
+      <input class="inp" data-f="cant" type="number" min="0.01" step="0.01" placeholder="Cantidad">
+      <select class="inp oculto" data-f="modo" style="margin-top:4px"><option value="pres">presentaciones</option><option value="unid">unidades</option></select>
+      <input class="inp oculto" data-f="series" placeholder="Series separadas por coma">
+    </td>
+    <td style="min-width:110px"><input class="inp" data-f="costo" type="number" min="0" step="0.01" placeholder="0.00"></td>
+    <td class="r" data-f="unit" style="white-space:nowrap">—</td>
+    <td style="min-width:110px"><input class="inp" data-f="lote" placeholder="Opcional"></td>
+    <td style="min-width:140px"><input class="inp" data-f="venc" type="date"></td>
+    <td><button type="button" class="btn" data-f="del" title="Quitar producto">✕</button></td>`;
+  $("ingFilas").appendChild(tr);
+  buscador(tr.querySelector("[data-f='prod']"), tr.querySelector(".res"),
+    (q) => productos.filter(p => coincide(q, [p.nombre, p.codigo_interno, p.marca])),
+    (p) => `${esc(p.nombre)} <span class="gris">· ${esc(p.codigo_interno)} · ${p.tipo}</span>`,
+    (p) => elegirProdFila(tr, p));
+  tr.querySelector("[data-f='costo']").addEventListener("input", () => { actualizarFila(tr); totalIng(); });
+  tr.querySelector("[data-f='del']").onclick = () => { tr.remove(); if (!$("ingFilas").children.length) agregarFila(); totalIng(); };
+  return tr;
+}
+
+// Lee y valida una fila; lanza error con el número de fila si falta algo
+function leerFila(tr, n) {
+  const p = tr.prod;
+  const campo = (f) => tr.querySelector(`[data-f='${f}']`);
+  if (!p) throw new Error(`Fila ${n}: seleccione un producto`);
+  const ubic = Number(campo("ubic").value) || null;
+  if (!ubic) throw new Error(`Fila ${n} (${p.nombre}): seleccione la ubicación`);
+  if (campo("costo").value === "") throw new Error(`Fila ${n} (${p.nombre}): ingrese el costo total`);
+  const costo = Number(campo("costo").value);
+  if (p.tipo === "consumible") {
+    const cant = Number(campo("cant").value);
+    if (!(cant > 0)) throw new Error(`Fila ${n} (${p.nombre}): ingrese la cantidad`);
+    return { tr, tipo: "consumible", p, ubic, cant, modo: campo("modo").value, costo,
+      lote: campo("lote").value.trim() || null, venc: campo("venc").value || null };
+  }
+  const series = campo("series").value.split(/[,\n]/).map(s => s.trim()).filter(Boolean);
+  if (!series.length) throw new Error(`Fila ${n} (${p.nombre}): ingrese los números de serie`);
+  return { tr, tipo: "equipo", p, ubic, series, costo, costoU: calcularCostoUnitario(costo, p) };
+}
+
+async function guardarFila(d, c) {
+  if (d.tipo === "consumible") {
+    const { error } = await supabase.rpc("inv_ingreso_consumible", {
+      p_producto: d.p.id, p_lote: d.lote, p_vencimiento: d.venc,
+      p_cant_pres: d.modo === "pres" ? d.cant : null, p_cant_unid: d.modo === "unid" ? d.cant : null,
+      p_costo_total: d.costo, p_ubicacion: d.ubic, p_proveedor: c.prov, p_factura: c.nro,
+      p_solicitante: null, p_responsable: c.resp, p_obs: c.obs
+    });
+    if (error) throw error;
+  } else {
+    for (const s of d.series) {
+      const { error } = await supabase.rpc("inv_ingreso_equipo", {
+        p_producto: d.p.id, p_serie: s, p_costo: d.costoU, p_ubicacion: d.ubic,
+        p_proveedor: c.prov, p_factura: c.nro, p_solicitante: null, p_responsable: c.resp, p_obs: c.obs
+      });
+      if (error) throw new Error(`Serie ${s}: ${error.message}`);
+    }
+  }
+}
+
+async function guardarIngreso() {
+  const msg = $("msgIng"), btn = $("guardarIng");
+  msg.style.color = "#065f46"; msg.textContent = ""; btn.disabled = true;
+  try {
+    const c = {
+      prov: Number($("fProv").value) || null,
+      nro: $("fNro").value.trim(),
+      fecha: $("fFecha").value,
+      dias: $("fDias").value === "" ? 0 : Number($("fDias").value),
+      motivo: $("fMotivo").value,
+      resp: usuarioId
+    };
+    if (!c.prov) throw new Error("Seleccione el proveedor de la factura");
+    if (!c.nro) throw new Error("Ingrese el número de factura");
+    if (!c.fecha) throw new Error("Ingrese la fecha de la factura");
+    if (!(c.dias >= 0)) throw new Error("Los días de crédito no pueden ser negativos");
+    if (!c.resp) throw new Error("Tu usuario no está registrado en la tabla de usuarios");
+    // Fecha, crédito y motivo se guardan en las observaciones de cada movimiento
+    c.obs = `Factura ${c.nro} · Fecha ${c.fecha} · Crédito ${c.dias} día(s) · Motivo: ${c.motivo}`;
+
+    const trs = [...$("ingFilas").querySelectorAll("tr")];
+    if (!trs.length) throw new Error("Agregue al menos un producto");
+    // Se valida todo antes de guardar nada
+    const datos = trs.map((tr, i) => leerFila(tr, i + 1));
+
+    let guardadas = 0;
+    for (const [i, d] of datos.entries()) {
+      try {
+        await guardarFila(d, c);
+        d.tr.remove(); guardadas++;
+      } catch (err) {
+        throw new Error(`Fila ${i + 1} (${d.p.nombre}): ${err.message ?? err}` +
+          (guardadas ? ". Las filas anteriores ya se guardaron y se quitaron de la lista." : ""));
+      }
+    }
+
+    msg.textContent = `✔ Factura ${c.nro} registrada: ${datos.length} producto(s)`;
+    // Se limpia el encabezado para la siguiente factura; proveedor y motivo se conservan
+    $("fNro").value = ""; $("fFecha").value = ""; $("fDias").value = "0";
+    if (!$("ingFilas").children.length) agregarFila();
+    totalIng();
+    await cargarEquipos(); cargarMovimientos();
+    $("fNro").focus();
+  } catch (err) {
+    msg.style.color = "#b91c1c";
+    msg.textContent = err.message ?? String(err);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+$("addFila").onclick = () => agregarFila().querySelector("[data-f='prod']").focus();
+$("guardarIng").onclick = guardarIngreso;
 
 // ---------- Stock ----------
 async function cargarStock() {
@@ -637,6 +825,7 @@ document.querySelectorAll(".tab").forEach(b => b.onclick = async () => {
 // ---------- Inicio ----------
 (async () => {
   await cargarCatalogos();
+  if (!$("ingFilas").children.length) agregarFila();
   await cargarEquipos();
   mostrarCampos();
   renderProductos(); renderUbicaciones();
