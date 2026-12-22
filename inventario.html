@@ -103,6 +103,7 @@ label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#4b5563}
           <label>Lote<input class="inp" id="lote" placeholder="Opcional"></label>
           <label>Fecha de vencimiento<input class="inp" id="venc" type="date"></label>
           <label>Nro. factura *<input class="inp" id="factura"></label>
+          <div class="gris full" id="unitCons"></div>
         </div>
 
         <!-- Ingreso de equipos (uno por línea) -->
@@ -110,7 +111,7 @@ label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#4b5563}
           <label class="full">Números de serie (uno por línea)
             <textarea class="inp" id="series" rows="3" style="height:auto"></textarea>
           </label>
-          <label>Costo por unidad (S/.) *<input class="inp" id="costoUnit" type="number" min="0" step="0.01"></label>
+          <label>Costo total (S/.) *<input class="inp" id="costoUnit" type="number" min="0" step="0.01"></label>
           <label>Nro. factura *<input class="inp" id="factura2"></label>
           <div class="gris full" id="totalEq"></div>
         </div>
@@ -128,9 +129,6 @@ label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#4b5563}
         <!-- Solicitante / recibe (salida, préstamo, ingreso) -->
         <label class="g-solic">Solicitante / recibe
           <select class="inp" id="solic"><option value="">— Seleccionar usuario —</option></select>
-        </label>
-        <label>Responsable
-          <select class="inp" id="resp"></select>
         </label>
         <label class="g-prov">Proveedor
           <select class="inp" id="prov"><option value="">—</option></select>
@@ -279,9 +277,7 @@ function renderSelects() {
   $("ubicPadre").innerHTML = `<option value="">(nivel 1)</option>` + ubicaciones.map(u => `<option value="${u.id}">${esc(ruta(u.id))}</option>`).join("");
   $("prov").innerHTML = `<option value="">—</option>` + proveedores.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join("");
   const opcUs = usuarios.map(u => `<option value="${u.id2}">${esc(u.apellidos)} ${esc(u.nombres)}</option>`).join("");
-  $("resp").innerHTML = `<option value="">—</option>` + opcUs;
   $("solic").innerHTML = `<option value="">— Seleccionar usuario —</option>` + opcUs;
-  if (usuarioId) $("resp").value = String(usuarioId);
 }
 
 // ---------- Buscadores con Enter ----------
@@ -418,13 +414,19 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ---------- Registrar ----------
-const actualizarTotalEq = () => {
-  const n = $("series").value.split("\n").map(s => s.trim()).filter(Boolean).length;
-  const u = Number($("costoUnit").value);
-  $("totalEq").textContent = n && u ? `Costo total: S/.${(n * u).toFixed(2)} (${n} equipo(s))` : "";
+// Costo unitario = costo total ÷ unidades por presentación del producto
+const calcularCostoUnitario = (total) => {
+  const div = Number(prod?.presentacion_en_unidades) || 1;
+  return Math.round((total / div) * 100) / 100;
 };
-$("series").addEventListener("input", actualizarTotalEq);
-$("costoUnit").addEventListener("input", actualizarTotalEq);
+const actualizarCostoUnit = () => {
+  const div = Number(prod?.presentacion_en_unidades) || 1;
+  const txt = (total) => `Costo unitario: S/.${calcularCostoUnitario(total).toFixed(2)} (costo total ÷ ${div} por presentación)`;
+  $("unitCons").textContent = prod && $("costo").value !== "" ? txt(Number($("costo").value)) : "";
+  $("totalEq").textContent = prod && $("costoUnit").value !== "" ? txt(Number($("costoUnit").value)) : "";
+};
+$("costo").addEventListener("input", actualizarCostoUnit);
+$("costoUnit").addEventListener("input", actualizarCostoUnit);
 
 $("form").onsubmit = async (e) => {
   e.preventDefault();
@@ -433,7 +435,9 @@ $("form").onsubmit = async (e) => {
   const btn = $("guardar");
   btn.disabled = true;
   try {
-    const resp = Number($("resp").value) || null;
+    // El responsable es siempre el usuario que inicia sesión
+    const resp = usuarioId;
+    if (!resp) throw new Error("Tu usuario no está registrado en la tabla de usuarios");
     const solic = nombreUsuario(Number($("solic").value)) || null;
     const obs = $("obs").value.trim() || null;
     const ubicD = Number($("ubicDest").value) || null;
@@ -459,9 +463,9 @@ $("form").onsubmit = async (e) => {
       } else {
         const series = $("series").value.split("\n").map(s => s.trim()).filter(Boolean);
         if (!series.length) throw new Error("Ingrese al menos un número de serie");
-        if ($("costoUnit").value === "") throw new Error("Ingrese el costo por unidad");
+        if ($("costoUnit").value === "") throw new Error("Ingrese el costo total");
         if (!$("factura2").value.trim()) throw new Error("Ingrese el número de factura");
-        const costoUnit = Number($("costoUnit").value) || null;
+        const costoUnit = calcularCostoUnitario(Number($("costoUnit").value)) || null;
         for (const s of series) {
           const { error } = await supabase.rpc("inv_ingreso_equipo", {
             p_producto: prod.id, p_serie: s, p_costo: costoUnit, p_ubicacion: ubicD,
@@ -471,7 +475,7 @@ $("form").onsubmit = async (e) => {
           if (error) throw new Error(`Serie ${s}: ${error.message}`);
         }
         msg.textContent = `✔ ${series.length} equipo(s) registrado(s)`;
-        $("series").value = ""; $("costoUnit").value = ""; actualizarTotalEq();
+        $("series").value = ""; $("costoUnit").value = ""; actualizarCostoUnit();
       }
     }
 
@@ -512,6 +516,7 @@ $("form").onsubmit = async (e) => {
     // Para ir rápido: se limpian cantidades y datos del movimiento; se conservan ubicación y responsable
     $("cant").value = ""; $("costo").value = ""; $("lote").value = ""; $("venc").value = "";
     $("obs").value = "";
+    actualizarCostoUnit();
     $("prodBuscar").focus();
     cargarMovimientos();
   } catch (err) {
