@@ -1857,7 +1857,7 @@ $("rx_subir").onclick = subirArchivos;
 const fmtFechaRx = (f) => f ? new Date(f).toLocaleDateString("es-PE", { timeZone: "America/Lima", day: "2-digit", month: "short", year: "numeric" }) : "";
 const rutaRx = (x) => `${x.id}.${x.extension}`;
 // Dominio público del bucket R2 "vaprehlink", carpeta imagenes (reemplazar por el dominio real)
-const IMAGENES_R2_PUBLICO = "https://vaprehlink.vapreh.com/imagenes";
+const IMAGENES_R2_PUBLICO = "https://pub-37f8a39c117247e19e0660b60e1259a9.r2.dev/imagenes";
 let esAdminRx = false;
 
 async function abrirVisorRx() {
