@@ -244,6 +244,13 @@ th{color:#6b7280;font-size:12px}
 #p_det td:nth-child(2){padding-right:4px}
 #p_det td:nth-child(3){padding-left:4px}
 .iconos-tabs .ri .circ{opacity:1;cursor:pointer;width:20px;height:20px;margin:0}
+.rx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.rx-thumb{height:140px;border-radius:8px;overflow:hidden;background:#f3f4f6;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.rx-thumb img{width:100%;height:100%;object-fit:cover}
+.rx-doc{font-weight:700;color:#6b7280;font-size:18px}
+.rx-meta{font-size:12px;color:#6b7280;margin-top:4px}
+#modalRxVer .ab-caja{display:flex;flex-direction:column;max-height:88vh}
+#rxVerLista{overflow:auto;flex:1;margin-top:12px}
 </style>
 </head>
 <body>
@@ -523,6 +530,17 @@ th{color:#6b7280;font-size:12px}
       <button class="btn sm" id="ev_cancelar">Cancelar</button>
       <button class="btn azul sm" id="ev_guardar">Guardar evolución</button>
     </div>
+  </div>
+</div>
+<div class="ab-modal" id="modalRxVer">
+  <div class="ab-caja" style="width:min(640px,94vw)">
+    <div class="ab-mh">
+      <div><b>Rx y Documentos</b> <span class="gris" id="rxVerCount"></span></div>
+      <button class="btn sm" id="rxVerCerrar">✕</button>
+    </div>
+    <div class="gris" style="text-transform:uppercase;font-size:12px;letter-spacing:.3px" id="rxVerPac"></div>
+    <div id="rxVerLista"></div>
+    <button class="btn azul" id="rxVerAgregar" style="width:100%;margin-top:12px">+ Agregar archivo</button>
   </div>
 </div>
 <div class="ab-modal" id="modalRx">
@@ -1680,7 +1698,7 @@ async function borrarEvolucionesEnBlanco(detalleId){
 document.getElementById("iconosTabs").addEventListener("click", (e) => {
   const b = e.target.closest(".ri");
   if (b && b.title === "Evoluciones") abrirEvolucion(null);
-  if (b && b.title === "Rx y documentos") abrirRx();
+  if (b && b.title === "Rx y documentos") abrirVisorRx();
 });
 
 // ---------- Nueva evolución al marcar realizada ----------
@@ -1759,7 +1777,7 @@ async function contarImagenes() {
   renderBarra();
 }
 
-function abrirRx() {
+function abrirFormularioRx() {
   $("rx_pac").textContent = $("nm").textContent;
   $("rx_files").value = "";
   $("rx_coment").value = "";
@@ -1829,8 +1847,57 @@ async function subirArchivos() {
 }
 
 $("rx_cerrar").onclick = cerrarRx;
-$("rx_cancelar").onclick = cerrarRx;
+$("rx_cancelar").onclick = () => { cerrarRx(); abrirVisorRx(); };
 $("rx_subir").onclick = subirArchivos;
+
+// ---------- Visor de Rx y documentos ----------
+const fmtFechaRx = (f) => f ? new Date(f).toLocaleDateString("es-PE", { timeZone: "America/Lima", day: "2-digit", month: "short", year: "numeric" }) : "";
+const rutaRx = (x) => `${pacienteId}/${x.id}.${x.extension}`;
+
+async function abrirVisorRx() {
+  $("rxVerPac").textContent = $("nm").textContent;
+  $("rxVerCount").textContent = `· ${nImg}`;
+  $("modalRxVer").classList.add("abierto");
+  await cargarGaleriaRx();
+}
+
+async function cargarGaleriaRx() {
+  const { data, error } = await supabase.from("imagenes_paciente")
+    .select("id, tipo_archivo, extension, fecha_creacion")
+    .eq("paciente_id", Number(pacienteId)).eq("estado", "activo")
+    .order("fecha_creacion", { ascending: false });
+  if (error) { $("rxVerLista").innerHTML = `<div class="errp">${esc(error.message)}</div>`; return; }
+  const lista = data || [];
+  const imagenes = lista.filter(x => ["jpg", "jpeg", "png", "webp"].includes(x.extension));
+  const urls = {};
+  if (imagenes.length) {
+    const { data: firmadas } = await supabase.storage.from(RX_BUCKET)
+      .createSignedUrls(imagenes.map(rutaRx), 3600);
+    (firmadas || []).forEach(f => { if (f.signedUrl) urls[f.path] = f.signedUrl; });
+  }
+  $("rxVerCount").textContent = `· ${lista.length}`;
+  $("rxVerLista").innerHTML = lista.length
+    ? `<div class="rx-grid">${lista.map(x => {
+        const ruta = rutaRx(x);
+        const miniatura = urls[ruta]
+          ? `<img src="${urls[ruta]}" alt="" loading="lazy">`
+          : `<div class="rx-doc">${esc((x.extension || "").toUpperCase())}</div>`;
+        return `<div>
+          <div class="rx-thumb" data-ruta="${esc(ruta)}" title="Abrir">${miniatura}</div>
+          <div class="rx-meta">${fmtFechaRx(x.fecha_creacion)} · ${esc(x.tipo_archivo)}</div>
+        </div>`;
+      }).join("")}</div>`
+    : `<div class="gris">Sin archivos cargados.</div>`;
+}
+
+$("rxVerLista").addEventListener("click", async (e) => {
+  const t = e.target.closest("[data-ruta]");
+  if (!t) return;
+  const { data } = await supabase.storage.from(RX_BUCKET).createSignedUrl(t.dataset.ruta, 3600);
+  if (data?.signedUrl) window.open(data.signedUrl, "_blank");
+});
+$("rxVerCerrar").onclick = () => $("modalRxVer").classList.remove("abierto");
+$("rxVerAgregar").onclick = () => { $("modalRxVer").classList.remove("abierto"); abrirFormularioRx(); };
 
 // Contador inicial de archivos del paciente
 if (pid) contarImagenes();
