@@ -1797,7 +1797,7 @@ $("rx_files").addEventListener("change", () => {
 });
 
 // Crea el registro con estado "pendiente", sube el archivo y luego lo marca "activo".
-// La ruta en el bucket es <paciente>/<id>.<extensión>, así no hace falta guardar la ruta.
+// Todos los archivos van en la raíz del bucket como <id>.<extensión>, sin carpeta por paciente.
 async function subirUno(f, tipo, comentario) {
   const ext = extDe(f.name);
   const { data: fila, error: eIns } = await supabase.from("imagenes_paciente").insert({
@@ -1808,7 +1808,7 @@ async function subirUno(f, tipo, comentario) {
   if (eIns) throw eIns;
 
   const { error: eUp } = await supabase.storage.from(RX_BUCKET)
-    .upload(`${pacienteId}/${fila.id}.${ext}`, f, { contentType: f.type || undefined, upsert: false });
+    .upload(`${fila.id}.${ext}`, f, { contentType: f.type || undefined, upsert: false });
   if (eUp) {
     await supabase.from("imagenes_paciente").delete().eq("id", fila.id);
     throw eUp;
@@ -1852,7 +1852,7 @@ $("rx_subir").onclick = subirArchivos;
 
 // ---------- Visor de Rx y documentos ----------
 const fmtFechaRx = (f) => f ? new Date(f).toLocaleDateString("es-PE", { timeZone: "America/Lima", day: "2-digit", month: "short", year: "numeric" }) : "";
-const rutaRx = (x) => `${pacienteId}/${x.id}.${x.extension}`;
+const rutaRx = (x) => `${x.id}.${x.extension}`;
 
 async function abrirVisorRx() {
   $("rxVerPac").textContent = $("nm").textContent;
