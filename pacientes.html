@@ -525,6 +525,29 @@ th{color:#6b7280;font-size:12px}
     </div>
   </div>
 </div>
+<div class="ab-modal" id="modalRx">
+  <div class="ab-caja" style="width:min(560px,94vw)">
+    <div class="ab-mh">
+      <div><b>Rx y documentos</b><div id="rx_pac" class="gris" style="margin-top:2px"></div></div>
+      <button class="btn sm" id="rx_cerrar">✕</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+      <label>Tipo<select id="rx_tipo"><option>RX</option><option>Documento</option></select></label>
+      <label>Comentario (opcional)<input id="rx_coment" maxlength="300"></label>
+    </div>
+    <label style="display:block">Archivos
+      <input type="file" id="rx_files" multiple accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx" style="display:block;margin-top:4px;width:100%">
+    </label>
+    <div class="gris" style="margin-top:6px">Formatos: JPG, PNG, WEBP, PDF, DOC, DOCX. Máximo 20 MB por archivo.</div>
+    <div id="rx_lista" style="margin-top:10px;font-size:13px;line-height:1.7"></div>
+    <div class="errp" id="rx_msg"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+      <button class="btn sm" id="rx_cancelar">Cancelar</button>
+      <button class="btn azul sm" id="rx_subir">Subir archivos</button>
+    </div>
+  </div>
+</div>
+
 <script type="module">
 import { supabase } from "./js/supabase.js";
 import { setRol, puede, esDoctor } from "./js/roles.js";
@@ -1183,7 +1206,7 @@ function renderBarra(){
     ["℞", "Recetas", 0],
     ["⚗", "Órdenes médicas", 0],
     ["📄", "Documentos clínicos", nDocs],
-    ["🖼", "Rx y documentos", 0],
+    ["🖼", "Rx y documentos", nImg],
     ["📊", "Periodontograma", 0],
     ["⚠", "Antecedentes médicos", 0]
   ];
@@ -1657,6 +1680,7 @@ async function borrarEvolucionesEnBlanco(detalleId){
 document.getElementById("iconosTabs").addEventListener("click", (e) => {
   const b = e.target.closest(".ri");
   if (b && b.title === "Evoluciones") abrirEvolucion(null);
+  if (b && b.title === "Rx y documentos") abrirRx();
 });
 
 // ---------- Nueva evolución al marcar realizada ----------
@@ -1709,6 +1733,107 @@ $("p_guardarObs").onclick = async () => {
 };
 
 window.__pres = (id) => { PRES_ID = id; return iniciar(); };
+
+// ---------- Rx y documentos: carga al bucket "imagenes" y registro en imagenes_paciente ----------
+const RX_BUCKET = "imagenes";
+const RX_EXT = ["jpg", "jpeg", "png", "webp", "pdf", "doc", "docx"];
+const RX_MAX = 20 * 1024 * 1024; // 20 MB
+let nImg = 0;
+
+const extDe = (nombre) => nombre.includes(".") ? nombre.split(".").pop().toLowerCase() : "";
+const fmtTam = (b) => b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
+
+// Motivo por el que un archivo no se puede subir (null = válido)
+function motivoRechazo(f) {
+  if (!RX_EXT.includes(extDe(f.name))) return "formato no permitido";
+  if (f.size === 0) return "archivo vacío";
+  if (f.size > RX_MAX) return "supera 20 MB";
+  return null;
+}
+
+async function contarImagenes() {
+  const { count } = await supabase.from("imagenes_paciente")
+    .select("id", { count: "exact", head: true })
+    .eq("paciente_id", pacienteId).eq("estado", "activo");
+  nImg = count || 0;
+  renderBarra();
+}
+
+function abrirRx() {
+  $("rx_pac").textContent = $("nm").textContent;
+  $("rx_files").value = "";
+  $("rx_coment").value = "";
+  $("rx_lista").innerHTML = "";
+  $("rx_msg").textContent = "";
+  $("modalRx").classList.add("abierto");
+}
+
+function cerrarRx() { $("modalRx").classList.remove("abierto"); }
+
+// Vista previa de los archivos elegidos, marcando los que no se pueden subir
+$("rx_files").addEventListener("change", () => {
+  $("rx_lista").innerHTML = [...$("rx_files").files].map(f => {
+    const motivo = motivoRechazo(f);
+    return `<div style="${motivo ? "color:#b91c1c" : ""}">${esc(f.name)} · ${fmtTam(f.size)}${motivo ? " — " + motivo : ""}</div>`;
+  }).join("");
+});
+
+// Crea el registro con estado "pendiente", sube el archivo y luego lo marca "activo".
+// La ruta en el bucket es <paciente>/<id>.<extensión>, así no hace falta guardar la ruta.
+async function subirUno(f, tipo, comentario) {
+  const ext = extDe(f.name);
+  const { data: fila, error: eIns } = await supabase.from("imagenes_paciente").insert({
+    paciente_id: Number(pacienteId), tipo_archivo: tipo, extension: ext, tamano_bytes: f.size,
+    comentario, estado: "pendiente", subido_por: await usuarioActual(),
+    proveedor_almacenamiento: "SUPABASE", bucket: RX_BUCKET
+  }).select("id").single();
+  if (eIns) throw eIns;
+
+  const { error: eUp } = await supabase.storage.from(RX_BUCKET)
+    .upload(`${pacienteId}/${fila.id}.${ext}`, f, { contentType: f.type || undefined, upsert: false });
+  if (eUp) {
+    await supabase.from("imagenes_paciente").delete().eq("id", fila.id);
+    throw eUp;
+  }
+  const { error: eAct } = await supabase.from("imagenes_paciente")
+    .update({ estado: "activo" }).eq("id", fila.id);
+  if (eAct) throw eAct;
+}
+
+async function subirArchivos() {
+  const msg = $("rx_msg"), btn = $("rx_subir");
+  msg.style.color = "#c00"; msg.textContent = "";
+  const files = [...$("rx_files").files];
+  if (!files.length) { msg.textContent = "Seleccione al menos un archivo."; return; }
+  if (files.some(f => motivoRechazo(f))) { msg.textContent = "Revise los archivos marcados en rojo."; return; }
+
+  btn.disabled = true;
+  const tipo = $("rx_tipo").value;
+  const comentario = $("rx_coment").value.trim() || null;
+  let ok = 0; const fallos = [];
+  for (const [i, f] of files.entries()) {
+    msg.textContent = `Subiendo ${i + 1} de ${files.length}: ${f.name}…`;
+    try { await subirUno(f, tipo, comentario); ok++; }
+    catch (e) { fallos.push(`${f.name} (${e.message ?? e})`); }
+  }
+  btn.disabled = false;
+
+  if (ok) { nImg += ok; renderBarra(); }
+  if (fallos.length) {
+    msg.textContent = `Subidos: ${ok}. No se pudieron subir: ${fallos.join("; ")}`;
+  } else {
+    msg.style.color = "#065f46";
+    msg.textContent = `✔ ${ok} archivo(s) cargado(s).`;
+    $("rx_files").value = ""; $("rx_lista").innerHTML = ""; $("rx_coment").value = "";
+  }
+}
+
+$("rx_cerrar").onclick = cerrarRx;
+$("rx_cancelar").onclick = cerrarRx;
+$("rx_subir").onclick = subirArchivos;
+
+// Contador inicial de archivos del paciente
+if (pid) contarImagenes();
 
 }
 
@@ -1779,6 +1904,7 @@ $("btnRecibirPago").onclick = async () => {
   await verPresupuesto(deuda.id);
   $("p_pagos").scrollIntoView({ behavior: "smooth", block: "start" });
 };
+
 
 // ---------- Inicio ----------
 Promise.all([usuarioActual(), cargarPaciente()]).then(() => {
