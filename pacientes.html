@@ -251,6 +251,9 @@ th{color:#6b7280;font-size:12px}
 .rx-meta{font-size:12px;color:#6b7280;margin-top:4px}
 #modalRxVer .ab-caja{display:flex;flex-direction:column;max-height:88vh}
 #rxVerLista{overflow:auto;flex:1;margin-top:12px}
+.rx-wrap{position:relative}
+.rx-x{position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;border:none;background:rgba(0,0,0,.6);color:#fff;cursor:pointer;font-size:12px;line-height:24px;padding:0;z-index:2}
+.rx-x:hover{background:#b91c1c}
 </style>
 </head>
 <body>
@@ -1772,7 +1775,7 @@ function motivoRechazo(f) {
 async function contarImagenes() {
   const { count } = await supabase.from("imagenes_paciente")
     .select("id", { count: "exact", head: true })
-    .eq("paciente_id", pacienteId).eq("estado", "activo");
+    .eq("paciente_id", pacienteId).eq("estado", "activo").is("fecha_eliminacion", null);
   nImg = count || 0;
   renderBarra();
 }
@@ -1853,6 +1856,9 @@ $("rx_subir").onclick = subirArchivos;
 // ---------- Visor de Rx y documentos ----------
 const fmtFechaRx = (f) => f ? new Date(f).toLocaleDateString("es-PE", { timeZone: "America/Lima", day: "2-digit", month: "short", year: "numeric" }) : "";
 const rutaRx = (x) => `${x.id}.${x.extension}`;
+// Dominio público del bucket R2 "vaprehlink", carpeta imagenes (reemplazar por el dominio real)
+const IMAGENES_R2_PUBLICO = "https://vaprehlink.vapreh.com/imagenes";
+let esAdminRx = false;
 
 async function abrirVisorRx() {
   $("rxVerPac").textContent = $("nm").textContent;
@@ -1861,38 +1867,66 @@ async function abrirVisorRx() {
   await cargarGaleriaRx();
 }
 
+const urlR2 = (x) => `${IMAGENES_R2_PUBLICO}/${x.id}.${x.extension}`;
+
 async function cargarGaleriaRx() {
+  const { data: { session } } = await supabase.auth.getSession();
+  const { data: yo } = await supabase.from("usuarios").select("rol").eq("id", session?.user?.id ?? "").maybeSingle();
+  esAdminRx = yo?.rol === "admin";
+
   const { data, error } = await supabase.from("imagenes_paciente")
-    .select("id, tipo_archivo, extension, fecha_creacion")
-    .eq("paciente_id", Number(pacienteId)).eq("estado", "activo")
+    .select("id, tipo_archivo, extension, fecha_creacion, proveedor_almacenamiento")
+    .eq("paciente_id", Number(pacienteId)).eq("estado", "activo").is("fecha_eliminacion", null)
     .order("fecha_creacion", { ascending: false });
   if (error) { $("rxVerLista").innerHTML = `<div class="errp">${esc(error.message)}</div>`; return; }
   const lista = data || [];
-  const imagenes = lista.filter(x => ["jpg", "jpeg", "png", "webp"].includes(x.extension));
+
+  // Supabase Storage: URLs firmadas en lote
+  const deSupabase = lista.filter(x => x.proveedor_almacenamiento !== "R2" && ["jpg", "jpeg", "png", "webp"].includes(x.extension));
   const urls = {};
-  if (imagenes.length) {
-    const { data: firmadas } = await supabase.storage.from(RX_BUCKET)
-      .createSignedUrls(imagenes.map(rutaRx), 3600);
+  if (deSupabase.length) {
+    const { data: firmadas } = await supabase.storage.from(RX_BUCKET).createSignedUrls(deSupabase.map(rutaRx), 3600);
     (firmadas || []).forEach(f => { if (f.signedUrl) urls[f.path] = f.signedUrl; });
   }
+  // R2 (bucket público): la URL se construye directamente
+  const urlsR2 = {};
+  lista.filter(x => x.proveedor_almacenamiento === "R2" && ["jpg", "jpeg", "png", "webp"].includes(x.extension))
+    .forEach(x => { urlsR2[x.id] = urlR2(x); });
+
   $("rxVerCount").textContent = `· ${lista.length}`;
   $("rxVerLista").innerHTML = lista.length
     ? `<div class="rx-grid">${lista.map(x => {
         const ruta = rutaRx(x);
-        const miniatura = urls[ruta]
-          ? `<img src="${urls[ruta]}" alt="" loading="lazy">`
+        const url = x.proveedor_almacenamiento === "R2" ? urlsR2[x.id] : urls[ruta];
+        const miniatura = url
+          ? `<img src="${url}" alt="" loading="lazy">`
           : `<div class="rx-doc">${esc((x.extension || "").toUpperCase())}</div>`;
-        return `<div>
-          <div class="rx-thumb" data-ruta="${esc(ruta)}" title="Abrir">${miniatura}</div>
+        return `<div class="rx-wrap">
+          ${esAdminRx ? `<button class="rx-x" data-del="${x.id}" title="Eliminar">✕</button>` : ""}
+          <div class="rx-thumb" data-id="${x.id}" data-ruta="${esc(ruta)}" data-prov="${esc(x.proveedor_almacenamiento || "SUPABASE")}" data-ext="${esc(x.extension)}" title="Abrir">${miniatura}</div>
           <div class="rx-meta">${fmtFechaRx(x.fecha_creacion)} · ${esc(x.tipo_archivo)}</div>
         </div>`;
       }).join("")}</div>`
     : `<div class="gris">Sin archivos cargados.</div>`;
 }
 
+async function eliminarRx(id) {
+  if (!confirm("¿Eliminar esta imagen? El archivo se conserva; solo se marca como eliminada.")) return;
+  const { error } = await supabase.rpc("imagen_eliminar", { p_id: id });
+  if (error) return alert(error.message);
+  await contarImagenes();
+  await cargarGaleriaRx();
+}
+
 $("rxVerLista").addEventListener("click", async (e) => {
+  const x = e.target.closest("[data-del]");
+  if (x) return eliminarRx(Number(x.dataset.del));
   const t = e.target.closest("[data-ruta]");
   if (!t) return;
+  if (t.dataset.prov === "R2") {
+    window.open(`${IMAGENES_R2_PUBLICO}/${t.dataset.id}.${t.dataset.ext}`, "_blank");
+    return;
+  }
   const { data } = await supabase.storage.from(RX_BUCKET).createSignedUrl(t.dataset.ruta, 3600);
   if (data?.signedUrl) window.open(data.signedUrl, "_blank");
 });
