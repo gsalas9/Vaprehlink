@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documentos</title>
+<style>
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;color:#1f2937;background:#f5f7fa}
+.top{display:flex;align-items:center;gap:14px;padding:14px 20px;background:#fff;border-bottom:1px solid #e5e7eb;flex-wrap:wrap}
+.nm{font-size:18px;font-weight:700}
+.mt{font-size:12px;color:#6b7280}
+.sp{flex:1}
+.btn{height:34px;padding:0 14px;border:1px solid #d1d5db;background:#fff;border-radius:6px;cursor:pointer;font-size:13px;color:#1f2937;text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap}
+.btn:hover{background:#f3f4f6}
+.btn.azul{background:#1b8ccf;color:#fff;border-color:#1b8ccf}
+.btn.peligro{color:#b91c1c;border-color:#fca5a5}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.tabs{display:flex;gap:4px;padding:0 20px;background:#fff;border-bottom:1px solid #e5e7eb}
+.tabs a{padding:12px 14px;font-size:13px;color:#6b7280;cursor:pointer;border-bottom:3px solid transparent}
+.tabs a.on{color:#1b8ccf;font-weight:600;border-bottom-color:#1b8ccf;background:#eef4ff}
+.main{padding:20px;max-width:1100px}
+.bar{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.gris{color:#6b7280;font-size:12px}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:16px;margin-bottom:14px}
+.sec{font-weight:700;margin-bottom:10px}
+.campo{display:flex;flex-direction:column;gap:4px;margin-bottom:10px;font-size:12px;color:#4b5563}
+.campo input,.campo select,.campo textarea,.bar select{height:34px;border:1px solid #d1d5db;border-radius:6px;padding:0 10px;font-size:13px;font-family:inherit;background:#fff;color:#1f2937}
+.campo textarea{height:auto;padding:8px 10px;font-family:Consolas,monospace;font-size:12px}
+.fila2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.buscar{position:relative}
+.buscar input{width:100%}
+.res{position:absolute;top:38px;left:0;right:0;background:#fff;border:1px solid #d1d5db;border-radius:6px;box-shadow:0 4px 10px rgba(0,0,0,.12);z-index:20;display:none;max-height:260px;overflow:auto}
+.res div{padding:8px 10px;border-bottom:1px solid #eef0f3;cursor:pointer;font-size:13px}
+.res div:hover{background:#eef4ff}
+.prev{background:#fafafa;border:1px solid #e5e7eb;border-radius:6px;padding:12px;white-space:pre-wrap;font-family:Georgia,serif;font-size:13px;line-height:1.5;min-height:120px;max-height:320px;overflow:auto;margin:0}
+.acciones{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+.doc{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:12px 14px;margin-bottom:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.dinfo{flex:1;min-width:240px}
+.dn{font-weight:600;margin-bottom:2px}
+.acc{display:flex;gap:6px;flex-wrap:wrap}
+.est{font-size:11px;padding:3px 9px;border-radius:999px;font-weight:600;white-space:nowrap}
+.est-borrador{background:#e5e7eb;color:#374151}
+.est-emitido{background:#fef3c7;color:#92400e}
+.est-firmado{background:#d1fae5;color:#065f46}
+.est-anulado{background:#fee2e2;color:#991b1b}
+.fila-plant{padding:10px;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:8px;cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.fila-plant:hover{background:#f9fafb}
+.vacio{padding:24px;text-align:center;color:#6b7280;background:#fff;border:1px dashed #d1d5db;border-radius:10px}
+.msgGlobal{position:fixed;right:20px;bottom:20px;max-width:420px;padding:10px 14px;border-radius:8px;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.15);z-index:50}
+.msgGlobal:empty{display:none}
+.msgGlobal.ok{background:#065f46;color:#fff}
+.msgGlobal.err{background:#b91c1c;color:#fff}
+.msgInl{font-size:13px;margin-top:8px;color:#b91c1c}
+.msgInl.ok{color:#065f46}
+.ayuda{font-size:12px;color:#6b7280;line-height:1.7}
+.ayuda code{background:#f3f4f6;padding:1px 4px;border-radius:4px}
+@media (max-width:700px){.fila2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<script type="module" src="./js/header.js"></script>
+
+<div class="top">
+  <div>
+    <div class="nm" id="titulo">Documentos</div>
+    <div class="mt" id="subtitulo">Consentimientos, contratos y otros documentos</div>
+  </div>
+  <span class="sp"></span>
+  <a class="btn" id="linkFicha" hidden>← Ficha del paciente</a>
+  <button class="btn azul" id="btnNuevo">+ Nuevo documento</button>
+</div>
+
+<div class="tabs">
+  <a id="tabDocs" class="on">Documentos</a>
+  <a id="tabPlant" hidden>Plantillas</a>
+</div>
+
+<div class="main">
+
+  <!-- ===== Documentos ===== -->
+  <section id="vistaDocs">
+    <div id="panelNuevo" class="card" hidden>
+      <div class="sec">Nuevo documento</div>
+
+      <div class="campo">
+        <label>Paciente *</label>
+        <div class="buscar">
+          <input id="buscPac" placeholder="Buscar por nombre o número de documento" autocomplete="off">
+          <div id="resPac" class="res"></div>
+        </div>
+        <div id="pacSel" class="gris"></div>
+      </div>
+
+      <div class="fila2">
+        <div class="campo"><label>Plantilla *</label><select id="selPlant"></select></div>
+        <div class="campo"><label>Tratamiento (opcional)</label><select id="selPre"><option value="">— Ninguno —</option></select></div>
+      </div>
+
+      <div class="campo"><label>Vista previa del texto</label><pre id="vistaPrevia" class="prev"></pre></div>
+
+      <div class="acciones">
+        <button class="btn" id="btnCancelarNuevo">Cancelar</button>
+        <button class="btn azul" id="btnGenerar">Generar documento</button>
+      </div>
+      <div id="msgNuevo" class="msgInl"></div>
+    </div>
+
+    <div class="bar">
+      <select id="filtroEstado">
+        <option value="">Todos los estados</option>
+        <option value="borrador">Borrador</option>
+        <option value="emitido">Emitido</option>
+        <option value="firmado">Firmado</option>
+        <option value="anulado">Anulado</option>
+      </select>
+      <span class="gris" id="conteo"></span>
+    </div>
+    <div id="listaDocs"></div>
+  </section>
+
+  <!-- ===== Plantillas (solo admin) ===== -->
+  <section id="vistaPlant" hidden>
+    <div class="fila2" style="align-items:start">
+      <div class="card">
+        <div class="sec">Plantillas</div>
+        <div id="listaPlant"></div>
+        <button class="btn" id="btnNuevaPlant" style="margin-top:6px">+ Nueva plantilla</button>
+      </div>
+
+      <div class="card">
+        <div class="sec" id="tituloPlant">Nueva plantilla</div>
+        <input type="hidden" id="pId">
+        <div class="campo"><label>Nombre *</label><input id="pNombre"></div>
+        <div class="fila2">
+          <div class="campo"><label>Tipo *</label>
+            <select id="pTipo">
+              <option value="consentimiento">Consentimiento informado</option>
+              <option value="contrato">Contrato</option>
+              <option value="otro">Otro</option>
+            </select>
+          </div>
+          <div class="campo" style="justify-content:flex-end"><label><input type="checkbox" id="pActivo" checked> Activa (disponible para generar)</label></div>
+        </div>
+        <div class="campo"><label>Contenido *</label><textarea id="pContenido" rows="14"></textarea></div>
+        <div class="ayuda">
+          Campos disponibles: <code>{{paciente.nombre}}</code> <code>{{paciente.documento}}</code> <code>{{paciente.nacimiento}}</code>
+          <code>{{paciente.direccion}}</code> <code>{{paciente.celular}}</code> <code>{{paciente.distrito}}</code>
+          <code>{{tratamiento.numero}}</code> <code>{{tratamiento.total}}</code> <code>{{fecha}}</code> <code>{{clinica}}</code>
+        </div>
+        <div class="campo" style="margin-top:10px"><label>Logo para el encabezado (PNG o JPG, opcional)</label>
+          <input type="file" id="pLogo" accept=".png,.jpg,.jpeg">
+          <span class="gris" id="pLogoInfo"></span>
+        </div>
+        <div class="acciones">
+          <button class="btn" id="btnLimpiarPlant">Limpiar</button>
+          <button class="btn azul" id="btnGuardarPlant">Guardar plantilla</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Selector oculto para subir el escaneo firmado de un documento -->
+<input type="file" id="fileEscaneo" accept=".pdf,.jpg,.jpeg,.png" hidden>
+
+<div class="msgGlobal" id="msg"></div>
+
+<script type="module">
+import { supabase } from "./js/supabase.js";
+
+// ---------- Utilidades ----------
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const soles = (n) => "S/." + Number(n || 0).toFixed(2);
+const fmtFecha = (iso) => iso ? new Date(iso.length === 10 ? iso + "T00:00" : iso).toLocaleDateString("es-PE") : "";
+const fmtFechaHora = (iso) => iso ? new Date(iso).toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short" }) : "";
+const extDe = (nombre) => nombre.includes(".") ? nombre.split(".").pop().toLowerCase() : "";
+const msg = (t, ok = false) => {
+  const m = $("msg"); m.textContent = t; m.className = "msgGlobal " + (ok ? "ok" : "err");
+  if (t) setTimeout(() => { if (m.textContent === t) m.textContent = ""; }, 6000);
+};
+const MAX = 20 * 1024 * 1024;
+const DOC_BUCKET = "documentos";
+const IMG_BUCKET = "imagenes";
+const ESCAN_EXT = ["pdf", "jpg", "jpeg", "png"];
+const ESTADOS = { borrador: "Borrador", emitido: "Emitido", firmado: "Firmado", anulado: "Anulado" };
+// Nombres de las funciones de la base de datos que controlan los estados
+const RPC = { generar: "doc_generar", setPdf: "doc_set_pdf", emitir: "doc_emitir", firmar: "doc_firmar", anular: "doc_anular" };
+const CAMPOS_PAC = "id, nombres, apellidos, numero_documento, tipo_documento, fecha_nacimiento, direccion, celular, distrito";
+
+// ---------- Estado ----------
+const pidNum = Number(new URLSearchParams(location.search).get("paciente")) || null;
+let uid = null, esAdmin = false;
+let docs = [], plantillas = [], presList = [], resultadosPac = [];
+let pacienteSel = null, escanearDoc = null, tPac = null;
+
+// ---------- jsPDF (mismo CDN que el resto del sistema) ----------
+let _jspdf = null;
+function cargarJsPDF() {
+  if (window.jspdf) return Promise.resolve(window.jspdf);
+  if (!_jspdf) {
+    _jspdf = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
+      s.onload = () => resolve(window.jspdf);
+      s.onerror = () => reject(new Error("No se pudo cargar la librería de PDF"));
+      document.head.appendChild(s);
+    });
+  }
+  return _jspdf;
+}
+
+// ---------- Storage: URLs firmadas ----------
+async function urlFirmada(bucket, path, segundos = 300) {
+  const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, segundos);
+  if (error) throw error;
+  return data.signedUrl;
+}
+// Abre la ventana antes de esperar la URL para que el navegador no la bloquee
+async function abrirArchivo(bucket, path) {
+  const w = window.open("", "_blank");
+  try { w.location.href = await urlFirmada(bucket, path); }
+  catch (e) { w?.close(); throw e; }
+}
+
+// ---------- Campos y texto de la plantilla ----------
+function construirCampos(p, pre) {
+  return {
+    "paciente.nombre": `${p.nombres} ${p.apellidos}`,
+    "paciente.documento": `${p.tipo_documento ?? "DNI"} ${p.numero_documento ?? ""}`.trim(),
+    "paciente.nacimiento": fmtFecha(p.fecha_nacimiento),
+    "paciente.direccion": p.direccion ?? "",
+    "paciente.celular": p.celular ?? "",
+    "paciente.distrito": p.distrito ?? "",
+    "tratamiento.numero": pre ? String(pre.numero ?? "") : "",
+    "tratamiento.total": pre ? soles(pre.total) : "",
+    "fecha": new Date().toLocaleDateString("es-PE"),
+    "clinica": "Clínica Vapreh"
+  };
+}
+const renderTexto = (contenido, campos) =>
+  contenido.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (m, k) => campos[k] ?? m);
+
+// ---------- Generación del PDF ----------
+async function generarPdf(datos, logoPath) {
+  const { jsPDF } = await cargarJsPDF();
+  const pdf = new jsPDF({ unit: "mm", format: "a4" });
+
+  if (logoPath) {
+    try {
+      const blob = await (await fetch(await urlFirmada(DOC_BUCKET, logoPath))).blob();
+      const dataUrl = await new Promise((res, rej) => {
+        const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob);
+      });
+      pdf.addImage(dataUrl, /\.png$/i.test(logoPath) ? "PNG" : "JPEG", 158, 10, 32, 0);
+    } catch (e) { console.warn("No se pudo cargar el logo:", e); }
+  }
+
+  pdf.setFont(undefined, "bold"); pdf.setFontSize(15);
+  pdf.text("Clínica Vapreh", 20, 22);
+  pdf.setFontSize(12); pdf.text(datos.titulo, 20, 32);
+  pdf.setFont(undefined, "normal"); pdf.setFontSize(11);
+
+  let y = 42;
+  for (const parrafo of datos.texto.split("\n")) {
+    const lineas = pdf.splitTextToSize(parrafo || " ", 170);
+    for (const l of lineas) {
+      if (y > 275) { pdf.addPage(); y = 20; }
+      pdf.text(l, 20, y); y += 6;
+    }
+  }
+
+  // Espacio para la firma física (el flujo es imprimir, firmar y escanear)
+  if (y > 240) { pdf.addPage(); y = 40; }
+  y += 24;
+  pdf.line(20, y, 90, y);   pdf.text("Firma del paciente", 20, y + 6);
+  pdf.line(120, y, 190, y); pdf.text("Firma del profesional", 120, y + 6);
+
+  return pdf.output("blob");
+}
+
+// Sube el PDF a documentos/<id>.pdf y guarda la ruta en doc_generados
+async function generarYSubirPdf(docId, logoPath, datos) {
+  const blob = await generarPdf(datos, logoPath);
+  const path = `${docId}.pdf`;
+  const { error: eUp } = await supabase.storage.from(DOC_BUCKET)
+    .upload(path, blob, { contentType: "application/pdf", upsert: false });
+  // Si un intento anterior ya subió el archivo, se reutiliza
+  if (eUp && !/already exists|duplicate/i.test(eUp.message ?? "")) throw eUp;
+  const { error } = await supabase.rpc(RPC.setPdf, { p_documento_id: docId, p_pdf_path: path });
+  if (error) throw error;
+}
+
+// ---------- Carga de datos ----------
+async function init() {
+  const { data: { session } } = await supabase.auth.getSession();
+  const { data: u } = await supabase.from("usuarios").select("id2, rol")
+    .eq("id", session?.user?.id ?? "").maybeSingle();
+  uid = u?.id2 ?? null;
+  esAdmin = u?.rol === "admin";
+  $("tabPlant").hidden = !esAdmin;
+
+  if (pidNum) {
+    $("linkFicha").href = `pacientes.html?id=${pidNum}`;
+    $("linkFicha").hidden = false;
+    const { data: p } = await supabase.from("pacientes").select(CAMPOS_PAC).eq("id", pidNum).maybeSingle();
+    if (p) {
+      $("titulo").textContent = `Documentos · ${p.nombres} ${p.apellidos}`.toUpperCase();
+      await elegirPaciente(p);
+    }
+  }
+
+  await cargarPlantillas();
+  await cargarDocs();
+}
+
+async function cargarPlantillas() {
+  const { data, error } = await supabase.from("doc_plantillas").select("*").order("nombre");
+  if (error) return msg("Error al cargar plantillas: " + error.message);
+  plantillas = data || [];
+  renderSelectPlantillas();
+  renderListaPlantillas();
+}
+
+async function cargarDocs() {
+  let q = supabase.from("doc_generados")
+    .select("id, paciente_id, presupuesto_id, plantilla_id, tipo, nombre_documento, estado, pdf_path, imagen_id, datos, fecha_generacion, fecha_emision, fecha_firma, fecha_anulacion, motivo_anulacion, pacientes(nombres, apellidos)")
+    .order("fecha_generacion", { ascending: false })
+    .limit(300);
+  if (pidNum) q = q.eq("paciente_id", pidNum);
+  const { data, error } = await q;
+  if (error) return msg("Error al cargar documentos: " + error.message);
+  docs = data || [];
+  renderDocs();
+}
+
+// ---------- Lista de documentos ----------
+function renderDocs() {
+  const filtro = $("filtroEstado").value;
+  const lista = docs.filter(d => !filtro || d.estado === filtro);
+  $("conteo").textContent = `${lista.length} documento(s)`;
+  if (!lista.length) {
+    $("listaDocs").innerHTML = `<div class="vacio">No hay documentos${filtro ? " con ese estado" : ""}.</div>`;
+    return;
+  }
+  $("listaDocs").innerHTML = lista.map(d => {
+    const acc = [];
+    if (d.pdf_path) acc.push(`<button class="btn" data-a="ver" data-id="${d.id}">Ver PDF</button>`);
+    if (!d.pdf_path && d.estado === "borrador") acc.push(`<button class="btn" data-a="genpdf" data-id="${d.id}">Generar PDF</button>`);
+    if (d.estado === "borrador" && d.pdf_path) acc.push(`<button class="btn azul" data-a="imprimir" data-id="${d.id}">Imprimir y emitir</button>`);
+    if (d.estado === "emitido") acc.push(`<button class="btn azul" data-a="escanear" data-id="${d.id}">Subir escaneo firmado</button>`);
+    if (d.estado === "firmado" && d.imagen_id) acc.push(`<button class="btn" data-a="escaneo" data-id="${d.id}">Ver escaneo</button>`);
+    if (esAdmin && d.estado !== "anulado") acc.push(`<button class="btn peligro" data-a="anular" data-id="${d.id}">Anular</button>`);
+    const pac = d.pacientes ? `${d.pacientes.nombres} ${d.pacientes.apellidos}` : "";
+    return `
+      <div class="doc">
+        <div class="dinfo">
+          <div class="dn">${esc(d.nombre_documento)}</div>
+          <div class="gris">${esc(pac)} · ${esc(d.tipo)} · generado ${fmtFechaHora(d.fecha_generacion)}${d.fecha_emision ? " · emitido " + fmtFechaHora(d.fecha_emision) : ""}${d.fecha_firma ? " · firmado " + fmtFechaHora(d.fecha_firma) : ""}</div>
+          ${d.estado === "anulado" ? `<div class="gris" style="color:#991b1b">Anulado: ${esc(d.motivo_anulacion ?? "")}</div>` : ""}
+        </div>
+        <span class="est est-${d.estado}">${ESTADOS[d.estado] ?? d.estado}</span>
+        <div class="acc">${acc.join("")}</div>
+      </div>`;
+  }).join("");
+}
+
+$("listaDocs").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-a]");
+  if (!b) return;
+  const d = docs.find(x => String(x.id) === b.dataset.id);
+  if (!d) return;
+  b.disabled = true;
+  try {
+    switch (b.dataset.a) {
+      case "ver":      await abrirArchivo(DOC_BUCKET, d.pdf_path); break;
+      case "genpdf":   await regenerarPdf(d); break;
+      case "imprimir": await imprimirYEmitir(d); break;
+      case "escanear": escanearDoc = d; $("fileEscaneo").value = ""; $("fileEscaneo").click(); break;
+      case "escaneo":  await verEscaneo(d); break;
+      case "anular":   await anularDoc(d); break;
+    }
+  } catch (err) {
+    msg(err.message ?? String(err));
+  } finally {
+    b.disabled = false;
+  }
+});
+
+$("filtroEstado").addEventListener("change", renderDocs);
+
+// Regenera el PDF con el texto guardado en el documento (no con la plantilla actual)
+async function regenerarPdf(d) {
+  const pl = plantillas.find(p => p.id === d.plantilla_id);
+  await generarYSubirPdf(d.id, pl?.logo_path, d.datos);
+  msg("PDF generado.", true);
+  await cargarDocs();
+}
+
+// Abre el PDF para imprimir y pasa el documento de borrador a emitido
+async function imprimirYEmitir(d) {
+  await abrirArchivo(DOC_BUCKET, d.pdf_path);
+  const { error } = await supabase.rpc(RPC.emitir, { p_documento_id: d.id });
+  if (error) throw error;
+  msg("Documento emitido. Imprímalo, fírmelo y suba el escaneo.", true);
+  await cargarDocs();
+}
+
+async function verEscaneo(d) {
+  const { data: img, error } = await supabase.from("imagenes_paciente")
+    .select("extension").eq("id", d.imagen_id).single();
+  if (error) throw error;
+  await abrirArchivo(IMG_BUCKET, `${d.paciente_id}/${d.imagen_id}.${img.extension}`);
+}
+
+// Sube el escaneo al bucket imagenes, lo registra en imagenes_paciente y marca el documento firmado
+async function subirEscaneo(d, f) {
+  const ext = extDe(f.name);
+  if (!ESCAN_EXT.includes(ext)) throw new Error("Formato no permitido. Use PDF, JPG o PNG.");
+  if (f.size === 0 || f.size > MAX) throw new Error("El archivo debe pesar entre 1 byte y 20 MB.");
+
+  const { data: fila, error: eIns } = await supabase.from("imagenes_paciente").insert({
+    paciente_id: d.paciente_id, tipo_archivo: "Documento", extension: ext, tamano_bytes: f.size,
+    comentario: `Escaneo firmado: ${d.nombre_documento}`, estado: "pendiente",
+    subido_por: uid, proveedor_almacenamiento: "SUPABASE", bucket: IMG_BUCKET
+  }).select("id").single();
+  if (eIns) throw eIns;
+
+  const { error: eUp } = await supabase.storage.from(IMG_BUCKET)
+    .upload(`${d.paciente_id}/${fila.id}.${ext}`, f, { contentType: f.type || undefined, upsert: false });
+  if (eUp) {
+    await supabase.from("imagenes_paciente").delete().eq("id", fila.id);
+    throw eUp;
+  }
+  const { error: eAct } = await supabase.from("imagenes_paciente").update({ estado: "activo" }).eq("id", fila.id);
+  if (eAct) throw eAct;
+
+  const { error: eF } = await supabase.rpc(RPC.firmar, { p_documento_id: d.id, p_imagen_id: fila.id });
+  if (eF) throw new Error("El escaneo se subió, pero no se pudo marcar el documento como firmado: " + eF.message);
+}
+
+$("fileEscaneo").addEventListener("change", async () => {
+  const f = $("fileEscaneo").files[0];
+  const d = escanearDoc;
+  if (!f || !d) return;
+  try {
+    await subirEscaneo(d, f);
+    msg("Escaneo subido. Documento firmado.", true);
+    await cargarDocs();
+  } catch (e) {
+    msg(e.message ?? String(e));
+  }
+});
+
+async function anularDoc(d) {
+  const motivo = prompt(`Motivo de la anulación de "${d.nombre_documento}" (obligatorio):`);
+  if (!motivo || !motivo.trim()) return;
+  const { error } = await supabase.rpc(RPC.anular, { p_documento_id: d.id, p_motivo: motivo.trim() });
+  if (error) throw error;
+  msg("Documento anulado.", true);
+  await cargarDocs();
+}
+
+// ---------- Nuevo documento ----------
+function plantillaNueva() {
+  return plantillas.find(p => String(p.id) === $("selPlant").value && p.activo) || null;
+}
+function presupuestoNuevo() {
+  return presList.find(x => String(x.id) === $("selPre").value) || null;
+}
+function renderSelectPlantillas() {
+  const activas = plantillas.filter(p => p.activo);
+  $("selPlant").innerHTML = activas.length
+    ? activas.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join("")
+    : `<option value="">No hay plantillas activas</option>`;
+  renderPreview();
+}
+function renderPreview() {
+  const pl = plantillaNueva();
+  if (!pacienteSel) { $("vistaPrevia").textContent = "Seleccione un paciente para ver la vista previa."; return; }
+  if (!pl) { $("vistaPrevia").textContent = ""; return; }
+  $("vistaPrevia").textContent = renderTexto(pl.contenido, construirCampos(pacienteSel, presupuestoNuevo()));
+}
+
+function abrirPanelNuevo() {
+  $("panelNuevo").hidden = false;
+  $("msgNuevo").textContent = "";
+  $("buscPac").focus();
+}
+function cerrarPanelNuevo() {
+  $("panelNuevo").hidden = true;
+  $("msgNuevo").textContent = "";
+}
+
+$("btnNuevo").onclick = () => $("panelNuevo").hidden ? abrirPanelNuevo() : cerrarPanelNuevo();
+$("btnCancelarNuevo").onclick = cerrarPanelNuevo;
+$("selPlant").addEventListener("change", renderPreview);
+$("selPre").addEventListener("change", renderPreview);
+
+$("buscPac").addEventListener("input", () => {
+  clearTimeout(tPac);
+  tPac = setTimeout(buscarPaciente, 250);
+});
+
+async function buscarPaciente() {
+  const q = $("buscPac").value.trim().replace(/[,()]/g, " ");
+  if (q.length < 2) { $("resPac").style.display = "none"; return; }
+  const { data, error } = await supabase.from("pacientes").select(CAMPOS_PAC)
+    .or(`nombres.ilike.%${q}%,apellidos.ilike.%${q}%,numero_documento.ilike.%${q}%`).limit(8);
+  if (error) { $("msgNuevo").textContent = error.message; return; }
+  resultadosPac = data || [];
+  $("resPac").innerHTML = resultadosPac.length
+    ? resultadosPac.map((p, i) => `<div data-i="${i}">${esc(p.nombres)} ${esc(p.apellidos)} <span class="gris">· ${esc(p.numero_documento)}</span></div>`).join("")
+    : `<div class="gris">Sin resultados</div>`;
+  $("resPac").style.display = "block";
+}
+
+$("resPac").addEventListener("click", (e) => {
+  const i = e.target.closest("[data-i]")?.dataset.i;
+  if (i === undefined) return;
+  elegirPaciente(resultadosPac[Number(i)]);
+});
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".buscar")) $("resPac").style.display = "none";
+});
+
+async function elegirPaciente(p) {
+  pacienteSel = p;
+  $("resPac").style.display = "none";
+  $("buscPac").value = "";
+  $("pacSel").textContent = `Paciente: ${p.nombres} ${p.apellidos} · ${p.numero_documento}`;
+  const { data } = await supabase.from("presupuestos")
+    .select("id, numero, total").eq("paciente_id", p.id).order("created_at", { ascending: false });
+  presList = data || [];
+  $("selPre").innerHTML = `<option value="">— Ninguno —</option>` +
+    presList.map(x => `<option value="${x.id}">Tratamiento #${esc(x.numero)} · ${soles(x.total)}</option>`).join("");
+  renderPreview();
+}
+
+$("btnGenerar").onclick = async () => {
+  const m = $("msgNuevo");
+  const btn = $("btnGenerar");
+  m.className = "msgInl"; m.textContent = "";
+  btn.disabled = true;
+  try {
+    if (!uid) throw new Error("Su usuario no está registrado en la tabla de usuarios.");
+    if (!pacienteSel) throw new Error("Seleccione un paciente.");
+    const pl = plantillaNueva();
+    if (!pl) throw new Error("Seleccione una plantilla activa.");
+
+    const pre = presupuestoNuevo();
+    const campos = construirCampos(pacienteSel, pre);
+    const texto = renderTexto(pl.contenido, campos);
+    const sinResolver = texto.match(/\{\{[^}]*\}\}/g);
+    if (sinResolver) throw new Error("La plantilla tiene campos que no existen: " + [...new Set(sinResolver)].join(" "));
+
+    const datos = { campos, texto, titulo: pl.nombre, plantilla_version: pl.version };
+    const nombre = `${pl.nombre} - ${pacienteSel.nombres} ${pacienteSel.apellidos}`;
+
+    // 1) Se crea el documento en borrador (la función guarda los datos originales)
+    const { data, error } = await supabase.rpc(RPC.generar, {
+      p_plantilla_id: pl.id, p_paciente_id: pacienteSel.id, p_presupuesto_id: pre?.id ?? null,
+      p_tipo: pl.tipo, p_nombre_documento: nombre, p_datos: datos
+    });
+    if (error) throw error;
+    const docId = typeof data === "object" && data !== null ? data.id : data;
+
+    // 2) Se genera el PDF y se guarda su ruta
+    await generarYSubirPdf(docId, pl.logo_path, datos);
+
+    msg("Documento generado. Imprímalo, fírmelo y suba el escaneo.", true);
+    if (!pidNum) { pacienteSel = null; $("pacSel").textContent = ""; $("selPre").innerHTML = `<option value="">— Ninguno —</option>`; presList = []; }
+    cerrarPanelNuevo();
+    renderPreview();
+    await cargarDocs();
+  } catch (e) {
+    m.className = "msgInl"; m.textContent = e.message ?? String(e);
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+// ---------- Plantillas (solo admin) ----------
+function mostrarVista(v) {
+  $("vistaDocs").hidden = v !== "docs";
+  $("vistaPlant").hidden = v !== "plant";
+  $("tabDocs").classList.toggle("on", v === "docs");
+  $("tabPlant").classList.toggle("on", v === "plant");
+}
+$("tabDocs").onclick = () => mostrarVista("docs");
+$("tabPlant").onclick = () => mostrarVista("plant");
+
+function renderListaPlantillas() {
+  $("listaPlant").innerHTML = plantillas.length
+    ? plantillas.map(p => `
+        <div class="fila-plant" data-id="${p.id}">
+          <div><b>${esc(p.nombre)}</b><div class="gris">${esc(p.tipo)} · v${p.version}</div></div>
+          <span class="est ${p.activo ? "est-firmado" : "est-anulado"}">${p.activo ? "Activa" : "Inactiva"}</span>
+        </div>`).join("")
+    : `<div class="vacio">No hay plantillas.</div>`;
+}
+
+$("listaPlant").addEventListener("click", (e) => {
+  const f = e.target.closest("[data-id]");
+  if (!f) return;
+  const p = plantillas.find(x => String(x.id) === f.dataset.id);
+  if (p) cargarEnFormulario(p);
+});
+
+function cargarEnFormulario(p) {
+  $("pId").value = p?.id ?? "";
+  $("pNombre").value = p?.nombre ?? "";
+  $("pTipo").value = p?.tipo ?? "consentimiento";
+  $("pActivo").checked = p ? p.activo : true;
+  $("pContenido").value = p?.contenido ?? "";
+  $("pLogo").value = "";
+  $("pLogoInfo").textContent = p?.logo_path ? "Tiene logo cargado. Subir otro lo reemplaza." : "Sin logo.";
+  $("tituloPlant").textContent = p ? `Editar: ${p.nombre} (se guardará como v${p.version + 1})` : "Nueva plantilla";
+}
+
+$("btnNuevaPlant").onclick = () => cargarEnFormulario(null);
+$("btnLimpiarPlant").onclick = () => cargarEnFormulario(null);
+
+$("btnGuardarPlant").onclick = async () => {
+  if (!esAdmin) return msg("Solo el administrador puede editar plantillas.");
+  const btn = $("btnGuardarPlant");
+  btn.disabled = true;
+  try {
+    const nombre = $("pNombre").value.trim();
+    const tipo = $("pTipo").value;
+    const contenido = $("pContenido").value;
+    const activo = $("pActivo").checked;
+    if (!nombre || !contenido.trim()) throw new Error("Nombre y contenido son obligatorios.");
+    const logo = $("pLogo").files[0];
+    if (logo && !["png", "jpg", "jpeg"].includes(extDe(logo.name))) throw new Error("El logo debe ser PNG o JPG.");
+
+    const id = Number($("pId").value) || null;
+    let plantillaId = id;
+    if (id) {
+      const cur = plantillas.find(p => p.id === id);
+      const { error } = await supabase.from("doc_plantillas").update({
+        nombre, tipo, contenido, activo,
+        version: (cur?.version ?? 1) + 1, updated_at: new Date().toISOString()
+      }).eq("id", id);
+      if (error) throw error;
+    } else {
+      const { data, error } = await supabase.from("doc_plantillas")
+        .insert({ nombre, tipo, contenido, activo, creado_por: uid }).select("id").single();
+      if (error) throw error;
+      plantillaId = data.id;
+    }
+
+    if (logo) {
+      // Ruta nueva cada vez para no depender de permisos de sobrescritura
+      const path = `plantillas/${plantillaId}/logo-${Date.now()}.${extDe(logo.name)}`;
+      const { error: eUp } = await supabase.storage.from(DOC_BUCKET).upload(path, logo, { contentType: logo.type || undefined });
+      if (eUp) throw eUp;
+      const { error: eL } = await supabase.from("doc_plantillas").update({ logo_path: path }).eq("id", plantillaId);
+      if (eL) throw eL;
+    }
+
+    msg("Plantilla guardada.", true);
+    await cargarPlantillas();
+    cargarEnFormulario(plantillas.find(p => p.id === plantillaId));
+  } catch (e) {
+    msg(e.message ?? String(e));
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+// ---------- Inicio ----------
+init();
+</script>
+</body>
+</html>

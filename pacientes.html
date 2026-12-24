@@ -1703,6 +1703,7 @@ document.getElementById("iconosTabs").addEventListener("click", (e) => {
   const b = e.target.closest(".ri");
   if (b && b.title === "Evoluciones") abrirEvolucion(null);
   if (b && b.title === "Rx y documentos") abrirVisorRx();
+  if (b && b.title === "Documentos clínicos") location.href = `documentos.html?paciente=${pid}`;
 });
 
 // ---------- Nueva evolución al marcar realizada ----------
