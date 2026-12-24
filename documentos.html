@@ -290,7 +290,7 @@ async function generarYSubirPdf(docId, logoPath, datos) {
     .upload(path, blob, { contentType: "application/pdf", upsert: false });
   // Si un intento anterior ya subió el archivo, se reutiliza
   if (eUp && !/already exists|duplicate/i.test(eUp.message ?? "")) throw eUp;
-  const { error } = await supabase.rpc(RPC.setPdf, { p_documento_id: docId, p_pdf_path: path });
+  const { error } = await supabase.rpc(RPC.setPdf, { p_id: docId, p_path: path });
   if (error) throw error;
 }
 
@@ -300,7 +300,7 @@ async function init() {
   const { data: u } = await supabase.from("usuarios").select("id2, rol")
     .eq("id", session?.user?.id ?? "").maybeSingle();
   uid = u?.id2 ?? null;
-  esAdmin = u?.rol === "admin";
+  esAdmin = String(u?.rol ?? "").toLowerCase() === "admin";
   $("tabPlant").hidden = !esAdmin;
 
   if (pidNum) {
@@ -403,7 +403,7 @@ async function regenerarPdf(d) {
 // Abre el PDF para imprimir y pasa el documento de borrador a emitido
 async function imprimirYEmitir(d) {
   await abrirArchivo(DOC_BUCKET, d.pdf_path);
-  const { error } = await supabase.rpc(RPC.emitir, { p_documento_id: d.id });
+  const { error } = await supabase.rpc(RPC.emitir, { p_id: d.id });
   if (error) throw error;
   msg("Documento emitido. Imprímalo, fírmelo y suba el escaneo.", true);
   await cargarDocs();
@@ -438,7 +438,7 @@ async function subirEscaneo(d, f) {
   const { error: eAct } = await supabase.from("imagenes_paciente").update({ estado: "activo" }).eq("id", fila.id);
   if (eAct) throw eAct;
 
-  const { error: eF } = await supabase.rpc(RPC.firmar, { p_documento_id: d.id, p_imagen_id: fila.id });
+  const { error: eF } = await supabase.rpc(RPC.firmar, { p_id: d.id, p_imagen: fila.id });
   if (eF) throw new Error("El escaneo se subió, pero no se pudo marcar el documento como firmado: " + eF.message);
 }
 
@@ -458,7 +458,7 @@ $("fileEscaneo").addEventListener("change", async () => {
 async function anularDoc(d) {
   const motivo = prompt(`Motivo de la anulación de "${d.nombre_documento}" (obligatorio):`);
   if (!motivo || !motivo.trim()) return;
-  const { error } = await supabase.rpc(RPC.anular, { p_documento_id: d.id, p_motivo: motivo.trim() });
+  const { error } = await supabase.rpc(RPC.anular, { p_id: d.id, p_motivo: motivo.trim() });
   if (error) throw error;
   msg("Documento anulado.", true);
   await cargarDocs();
@@ -561,9 +561,9 @@ $("btnGenerar").onclick = async () => {
     const nombre = `${pl.nombre} - ${pacienteSel.nombres} ${pacienteSel.apellidos}`;
 
     // 1) Se crea el documento en borrador (la función guarda los datos originales)
+    // doc_generar toma tipo y nombre de la plantilla; p_datos guarda la copia de los datos
     const { data, error } = await supabase.rpc(RPC.generar, {
-      p_plantilla_id: pl.id, p_paciente_id: pacienteSel.id, p_presupuesto_id: pre?.id ?? null,
-      p_tipo: pl.tipo, p_nombre_documento: nombre, p_datos: datos
+      p_plantilla: pl.id, p_paciente: pacienteSel.id, p_presupuesto: pre?.id ?? null, p_datos: datos
     });
     if (error) throw error;
     const docId = typeof data === "object" && data !== null ? data.id : data;
