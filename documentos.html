@@ -187,7 +187,6 @@ const DOC_BUCKET = "documentos";
 const IMG_BUCKET = "imagenes";
 const ESCAN_EXT = ["pdf", "jpg", "jpeg", "png"];
 const ESTADOS = { borrador: "Borrador", emitido: "Emitido", firmado: "Firmado", anulado: "Anulado" };
-// Nombres de las funciones de la base de datos que controlan los estados
 const RPC = { generar: "doc_generar", setPdf: "doc_set_pdf", emitir: "doc_emitir", firmar: "doc_firmar", anular: "doc_anular" };
 const CAMPOS_PAC = "id, nombres, apellidos, numero_documento, tipo_documento, fecha_nacimiento, direccion, celular, distrito";
 
@@ -197,7 +196,7 @@ let uid = null, esAdmin = false;
 let docs = [], plantillas = [], presList = [], resultadosPac = [];
 let pacienteSel = null, escanearDoc = null, tPac = null;
 
-// ---------- jsPDF (mismo CDN que el resto del sistema) ----------
+// ---------- jsPDF ----------
 let _jspdf = null;
 function cargarJsPDF() {
   if (window.jspdf) return Promise.resolve(window.jspdf);
@@ -219,7 +218,6 @@ async function urlFirmada(bucket, path, segundos = 300) {
   if (error) throw error;
   return data.signedUrl;
 }
-// Abre la ventana antes de esperar la URL para que el navegador no la bloquee
 async function abrirArchivo(bucket, path) {
   const w = window.open("", "_blank");
   try { w.location.href = await urlFirmada(bucket, path); }
@@ -245,7 +243,6 @@ const renderTexto = (contenido, campos) =>
   contenido.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (m, k) => campos[k] ?? m);
 
 // ---------- Generación del PDF ----------
-// Carga el logo y su proporción real para no deformarlo
 async function cargarLogo(logoPath) {
   const blob = await (await fetch(await urlFirmada(DOC_BUCKET, logoPath))).blob();
   const dataUrl = await new Promise((res, rej) => {
@@ -262,51 +259,51 @@ const CIUDAD_FIRMA = "Arequipa";
 async function generarPdf(datos, logoPath) {
   const { jsPDF } = await cargarJsPDF();
   const pdf = new jsPDF({ unit: "mm", format: "a4" });
-  const M = 20;                 // margen de 20 mm
-  const ANCHO = 210 - 2 * M;    // ancho útil: 170 mm
-  const FIN = 265;              // última línea de texto antes del pie de página
+  const M = 18;                 // margen de 18 mm
+  const ANCHO = 210 - 2 * M;    // ancho útil: 174 mm
+  const FIN = 270;              // última línea de texto antes del pie de página
 
   // ----- Encabezado: logo a la izquierda, clínica a la derecha -----
   if (logoPath) {
     try {
       const logo = await cargarLogo(logoPath);
-      const alto = 16;
-      const ancho = Math.min(40, alto * logo.w / logo.h);
-      pdf.addImage(logo.dataUrl, logo.tipo, M, 10, ancho, alto);
+      const alto = 12;
+      const ancho = Math.min(35, alto * logo.w / logo.h);
+      pdf.addImage(logo.dataUrl, logo.tipo, M, 8, ancho, alto);
     } catch (e) { console.warn("No se pudo cargar el logo:", e); }
   }
-  pdf.setFont(undefined, "bold"); pdf.setFontSize(13);
-  pdf.text("Clínica Vapreh", 210 - M, 17, { align: "right" });
+  pdf.setFont(undefined, "bold"); pdf.setFontSize(11);
+  pdf.text("Clínica Vapreh", 210 - M, 15, { align: "right" });
   pdf.setDrawColor(150); pdf.setLineWidth(0.3);
-  pdf.line(M, 29, 210 - M, 29);
+  pdf.line(M, 25, 210 - M, 25);
 
   // ----- Título -----
-  pdf.setFont(undefined, "bold"); pdf.setFontSize(13);
-  pdf.text(datos.titulo.toUpperCase(), 105, 40, { align: "center" });
+  pdf.setFont(undefined, "bold"); pdf.setFontSize(12);
+  pdf.text(datos.titulo.toUpperCase(), 105, 36, { align: "center" });
 
   // ----- Cuerpo -----
-  pdf.setTextColor(0); pdf.setFontSize(10.5);
-  let y = 52;
+  pdf.setTextColor(0); pdf.setFontSize(9.5);
+  let y = 46;
   const nuevaPagina = () => { pdf.addPage(); y = M; };
   for (const raw of datos.texto.split("\n")) {
     const t = raw.trim();
-    if (!t) { y += 3; if (y > FIN) nuevaPagina(); continue; }   // espacio entre párrafos
+    if (!t) { y += 1.5; if (y > FIN) nuevaPagina(); continue; }
     const esTitulo = (t === t.toUpperCase() && /[A-ZÁÉÍÓÚÑ]/.test(t) && t.length <= 80)
                   || (t.endsWith(":") && t.length <= 60);
     pdf.setFont(undefined, esTitulo ? "bold" : "normal");
     for (const l of pdf.splitTextToSize(t, ANCHO)) {
       if (y > FIN) nuevaPagina();
-      pdf.text(l, M, y); y += 5.6;
+      pdf.text(l, M, y); y += 3.4;
     }
-    if (esTitulo) y += 1;
+    if (esTitulo) y += 0.5;
   }
 
   // ----- Firmas: el bloque no se corta entre páginas -----
-  if (y + 60 > FIN) nuevaPagina();
-  y += 12;
+  if (y + 45 > FIN) nuevaPagina();
+  y += 8;
   pdf.setFont(undefined, "normal");
   pdf.text(`${CIUDAD_FIRMA}, ${datos.campos?.fecha ?? ""}`, 210 - M, y, { align: "right" });
-  y += 24;
+  y += 18;
   pdf.setDrawColor(0);
   pdf.line(M, y, M + 70, y);
   pdf.line(210 - M - 70, y, 210 - M, y);
@@ -318,23 +315,21 @@ async function generarPdf(datos, logoPath) {
   for (let i = 1; i <= total; i++) {
     pdf.setPage(i);
     pdf.setDrawColor(200); pdf.setLineWidth(0.2);
-    pdf.line(M, 284, 210 - M, 284);
+    pdf.line(M, 288, 210 - M, 288);
     pdf.setFont(undefined, "normal"); pdf.setFontSize(8); pdf.setTextColor(110);
-    pdf.text(datos.titulo, M, 289);
-    pdf.text(`Página ${i} de ${total}`, 210 - M, 289, { align: "right" });
+    pdf.text(datos.titulo, M, 292);
+    pdf.text(`Página ${i} de ${total}`, 210 - M, 292, { align: "right" });
   }
   pdf.setTextColor(0);
 
   return pdf.output("blob");
 }
 
-// Sube el PDF a documentos/<id>.pdf y guarda la ruta en doc_generados
 async function generarYSubirPdf(docId, logoPath, datos) {
   const blob = await generarPdf(datos, logoPath);
   const path = `${docId}.pdf`;
   const { error: eUp } = await supabase.storage.from(DOC_BUCKET)
     .upload(path, blob, { contentType: "application/pdf", upsert: false });
-  // Si un intento anterior ya subió el archivo, se reutiliza
   if (eUp && !/already exists|duplicate/i.test(eUp.message ?? "")) throw eUp;
   const { error } = await supabase.rpc(RPC.setPdf, { p_id: docId, p_path: path });
   if (error) throw error;
@@ -438,7 +433,6 @@ $("listaDocs").addEventListener("click", async (e) => {
 
 $("filtroEstado").addEventListener("change", renderDocs);
 
-// Regenera el PDF con el texto guardado en el documento (no con la plantilla actual)
 async function regenerarPdf(d) {
   const pl = plantillas.find(p => p.id === d.plantilla_id);
   await generarYSubirPdf(d.id, pl?.logo_path, d.datos);
@@ -446,7 +440,6 @@ async function regenerarPdf(d) {
   await cargarDocs();
 }
 
-// Abre el PDF para imprimir y pasa el documento de borrador a emitido
 async function imprimirYEmitir(d) {
   await abrirArchivo(DOC_BUCKET, d.pdf_path);
   const { error } = await supabase.rpc(RPC.emitir, { p_id: d.id });
@@ -462,7 +455,6 @@ async function verEscaneo(d) {
   await abrirArchivo(IMG_BUCKET, `${d.paciente_id}/${d.imagen_id}.${img.extension}`);
 }
 
-// Sube el escaneo al bucket imagenes, lo registra en imagenes_paciente y marca el documento firmado
 async function subirEscaneo(d, f) {
   const ext = extDe(f.name);
   if (!ESCAN_EXT.includes(ext)) throw new Error("Formato no permitido. Use PDF, JPG o PNG.");
@@ -606,15 +598,12 @@ $("btnGenerar").onclick = async () => {
     const datos = { campos, texto, titulo: pl.nombre, plantilla_version: pl.version };
     const nombre = `${pl.nombre} - ${pacienteSel.nombres} ${pacienteSel.apellidos}`;
 
-    // 1) Se crea el documento en borrador (la función guarda los datos originales)
-    // doc_generar toma tipo y nombre de la plantilla; p_datos guarda la copia de los datos
     const { data, error } = await supabase.rpc(RPC.generar, {
       p_plantilla: pl.id, p_paciente: pacienteSel.id, p_presupuesto: pre?.id ?? null, p_datos: datos
     });
     if (error) throw error;
     const docId = typeof data === "object" && data !== null ? data.id : data;
 
-    // 2) Se genera el PDF y se guarda su ruta
     await generarYSubirPdf(docId, pl.logo_path, datos);
 
     msg("Documento generado. Imprímalo, fírmelo y suba el escaneo.", true);
@@ -700,7 +689,6 @@ $("btnGuardarPlant").onclick = async () => {
     }
 
     if (logo) {
-      // Ruta nueva cada vez para no depender de permisos de sobrescritura
       const path = `plantillas/${plantillaId}/logo-${Date.now()}.${extDe(logo.name)}`;
       const { error: eUp } = await supabase.storage.from(DOC_BUCKET).upload(path, logo, { contentType: logo.type || undefined });
       if (eUp) throw eUp;
