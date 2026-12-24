@@ -262,6 +262,7 @@ async function generarPdf(datos, logoPath) {
   const M = 18;                 // margen de 18 mm
   const ANCHO = 210 - 2 * M;    // ancho útil: 174 mm
   const FIN = 270;              // última línea de texto antes del pie de página
+  const INTERLINEADO = 3.8;     // mm por línea (≈ 1,12× de 9,5 pt)
 
   // ----- Encabezado: logo a la izquierda, clínica a la derecha -----
   if (logoPath) {
@@ -285,15 +286,33 @@ async function generarPdf(datos, logoPath) {
   pdf.setTextColor(0); pdf.setFontSize(9.5);
   let y = 46;
   const nuevaPagina = () => { pdf.addPage(); y = M; };
+
+  // Dibuja una línea justificada entre xIni y xIni+anchoMax
+  function dibujarLineaJustificada(texto, xIni, yLinea, anchoMax) {
+    const palabras = texto.split(/\s+/).filter(Boolean);
+    if (palabras.length <= 1) { pdf.text(texto, xIni, yLinea); return; }
+    const anchoTexto = pdf.getTextWidth(texto);
+    const espacioExtra = Math.max(0, (anchoMax - anchoTexto) / (palabras.length - 1));
+    let x = xIni;
+    for (let i = 0; i < palabras.length; i++) {
+      pdf.text(palabras[i], x, yLinea);
+      x += pdf.getTextWidth(palabras[i]) + pdf.getTextWidth(" ") + espacioExtra;
+    }
+  }
+
   for (const raw of datos.texto.split("\n")) {
     const t = raw.trim();
     if (!t) { y += 1.5; if (y > FIN) nuevaPagina(); continue; }
     const esTitulo = (t === t.toUpperCase() && /[A-ZÁÉÍÓÚÑ]/.test(t) && t.length <= 80)
                   || (t.endsWith(":") && t.length <= 60);
     pdf.setFont(undefined, esTitulo ? "bold" : "normal");
-    for (const l of pdf.splitTextToSize(t, ANCHO)) {
+    const lineas = pdf.splitTextToSize(t, ANCHO);
+    for (let i = 0; i < lineas.length; i++) {
       if (y > FIN) nuevaPagina();
-      pdf.text(l, M, y); y += 3.4;
+      const justificar = !esTitulo && i < lineas.length - 1;
+      if (justificar) dibujarLineaJustificada(lineas[i], M, y, ANCHO);
+      else pdf.text(lineas[i], M, y);
+      y += INTERLINEADO;
     }
     if (esTitulo) y += 0.5;
   }
