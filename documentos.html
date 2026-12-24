@@ -471,7 +471,7 @@ async function verEscaneo(d) {
   const { data: img, error } = await supabase.from("imagenes_paciente")
     .select("extension").eq("id", d.imagen_id).single();
   if (error) throw error;
-  await abrirArchivo(IMG_BUCKET, `${d.paciente_id}/${d.imagen_id}.${img.extension}`);
+  await abrirArchivo(IMG_BUCKET, `${d.imagen_id}.${img.extension}`);
 }
 
 async function subirEscaneo(d, f) {
@@ -487,7 +487,7 @@ async function subirEscaneo(d, f) {
   if (eIns) throw eIns;
 
   const { error: eUp } = await supabase.storage.from(IMG_BUCKET)
-    .upload(`${d.paciente_id}/${fila.id}.${ext}`, f, { contentType: f.type || undefined, upsert: false });
+    .upload(`${fila.id}.${ext}`, f, { contentType: f.type || undefined, upsert: false });
   if (eUp) {
     await supabase.from("imagenes_paciente").delete().eq("id", fila.id);
     throw eUp;
@@ -553,180 +553,4 @@ function cerrarPanelNuevo() {
 }
 
 $("btnNuevo").onclick = () => $("panelNuevo").hidden ? abrirPanelNuevo() : cerrarPanelNuevo();
-$("btnCancelarNuevo").onclick = cerrarPanelNuevo;
-$("selPlant").addEventListener("change", renderPreview);
-$("selPre").addEventListener("change", renderPreview);
-
-$("buscPac").addEventListener("input", () => {
-  clearTimeout(tPac);
-  tPac = setTimeout(buscarPaciente, 250);
-});
-
-async function buscarPaciente() {
-  const q = $("buscPac").value.trim().replace(/[,()]/g, " ");
-  if (q.length < 2) { $("resPac").style.display = "none"; return; }
-  const { data, error } = await supabase.from("pacientes").select(CAMPOS_PAC)
-    .or(`nombres.ilike.%${q}%,apellidos.ilike.%${q}%,numero_documento.ilike.%${q}%`).limit(8);
-  if (error) { $("msgNuevo").textContent = error.message; return; }
-  resultadosPac = data || [];
-  $("resPac").innerHTML = resultadosPac.length
-    ? resultadosPac.map((p, i) => `<div data-i="${i}">${esc(p.nombres)} ${esc(p.apellidos)} <span class="gris">· ${esc(p.numero_documento)}</span></div>`).join("")
-    : `<div class="gris">Sin resultados</div>`;
-  $("resPac").style.display = "block";
-}
-
-$("resPac").addEventListener("click", (e) => {
-  const i = e.target.closest("[data-i]")?.dataset.i;
-  if (i === undefined) return;
-  elegirPaciente(resultadosPac[Number(i)]);
-});
-document.addEventListener("click", (e) => {
-  if (!e.target.closest(".buscar")) $("resPac").style.display = "none";
-});
-
-async function elegirPaciente(p) {
-  pacienteSel = p;
-  $("resPac").style.display = "none";
-  $("buscPac").value = "";
-  $("pacSel").textContent = `Paciente: ${p.nombres} ${p.apellidos} · ${p.numero_documento}`;
-  const { data } = await supabase.from("presupuestos")
-    .select("id, numero, total").eq("paciente_id", p.id).order("created_at", { ascending: false });
-  presList = data || [];
-  $("selPre").innerHTML = `<option value="">— Ninguno —</option>` +
-    presList.map(x => `<option value="${x.id}">Tratamiento #${esc(x.numero)} · ${soles(x.total)}</option>`).join("");
-  renderPreview();
-}
-
-$("btnGenerar").onclick = async () => {
-  const m = $("msgNuevo");
-  const btn = $("btnGenerar");
-  m.className = "msgInl"; m.textContent = "";
-  btn.disabled = true;
-  try {
-    if (!uid) throw new Error("Su usuario no está registrado en la tabla de usuarios.");
-    if (!pacienteSel) throw new Error("Seleccione un paciente.");
-    const pl = plantillaNueva();
-    if (!pl) throw new Error("Seleccione una plantilla activa.");
-
-    const pre = presupuestoNuevo();
-    const campos = construirCampos(pacienteSel, pre);
-    const texto = renderTexto(pl.contenido, campos);
-    const sinResolver = texto.match(/\{\{[^}]*\}\}/g);
-    if (sinResolver) throw new Error("La plantilla tiene campos que no existen: " + [...new Set(sinResolver)].join(" "));
-
-    const datos = { campos, texto, titulo: pl.nombre, plantilla_version: pl.version };
-    const nombre = `${pl.nombre} - ${pacienteSel.nombres} ${pacienteSel.apellidos}`;
-
-    const { data, error } = await supabase.rpc(RPC.generar, {
-      p_plantilla: pl.id, p_paciente: pacienteSel.id, p_presupuesto: pre?.id ?? null, p_datos: datos
-    });
-    if (error) throw error;
-    const docId = typeof data === "object" && data !== null ? data.id : data;
-
-    await generarYSubirPdf(docId, pl.logo_path, datos);
-
-    msg("Documento generado. Imprímalo, fírmelo y suba el escaneo.", true);
-    if (!pidNum) { pacienteSel = null; $("pacSel").textContent = ""; $("selPre").innerHTML = `<option value="">— Ninguno —</option>`; presList = []; }
-    cerrarPanelNuevo();
-    renderPreview();
-    await cargarDocs();
-  } catch (e) {
-    m.className = "msgInl"; m.textContent = e.message ?? String(e);
-  } finally {
-    btn.disabled = false;
-  }
-};
-
-// ---------- Plantillas (solo admin) ----------
-function mostrarVista(v) {
-  $("vistaDocs").hidden = v !== "docs";
-  $("vistaPlant").hidden = v !== "plant";
-  $("tabDocs").classList.toggle("on", v === "docs");
-  $("tabPlant").classList.toggle("on", v === "plant");
-}
-$("tabDocs").onclick = () => mostrarVista("docs");
-$("tabPlant").onclick = () => mostrarVista("plant");
-
-function renderListaPlantillas() {
-  $("listaPlant").innerHTML = plantillas.length
-    ? plantillas.map(p => `
-        <div class="fila-plant" data-id="${p.id}">
-          <div><b>${esc(p.nombre)}</b><div class="gris">${esc(p.tipo)} · v${p.version}</div></div>
-          <span class="est ${p.activo ? "est-firmado" : "est-anulado"}">${p.activo ? "Activa" : "Inactiva"}</span>
-        </div>`).join("")
-    : `<div class="vacio">No hay plantillas.</div>`;
-}
-
-$("listaPlant").addEventListener("click", (e) => {
-  const f = e.target.closest("[data-id]");
-  if (!f) return;
-  const p = plantillas.find(x => String(x.id) === f.dataset.id);
-  if (p) cargarEnFormulario(p);
-});
-
-function cargarEnFormulario(p) {
-  $("pId").value = p?.id ?? "";
-  $("pNombre").value = p?.nombre ?? "";
-  $("pTipo").value = p?.tipo ?? "consentimiento";
-  $("pActivo").checked = p ? p.activo : true;
-  $("pContenido").value = p?.contenido ?? "";
-  $("pLogo").value = "";
-  $("pLogoInfo").textContent = p?.logo_path ? "Tiene logo cargado. Subir otro lo reemplaza." : "Sin logo.";
-  $("tituloPlant").textContent = p ? `Editar: ${p.nombre} (se guardará como v${p.version + 1})` : "Nueva plantilla";
-}
-
-$("btnNuevaPlant").onclick = () => cargarEnFormulario(null);
-$("btnLimpiarPlant").onclick = () => cargarEnFormulario(null);
-
-$("btnGuardarPlant").onclick = async () => {
-  if (!esAdmin) return msg("Solo el administrador puede editar plantillas.");
-  const btn = $("btnGuardarPlant");
-  btn.disabled = true;
-  try {
-    const nombre = $("pNombre").value.trim();
-    const tipo = $("pTipo").value;
-    const contenido = $("pContenido").value;
-    const activo = $("pActivo").checked;
-    if (!nombre || !contenido.trim()) throw new Error("Nombre y contenido son obligatorios.");
-    const logo = $("pLogo").files[0];
-    if (logo && !["png", "jpg", "jpeg"].includes(extDe(logo.name))) throw new Error("El logo debe ser PNG o JPG.");
-
-    const id = Number($("pId").value) || null;
-    let plantillaId = id;
-    if (id) {
-      const cur = plantillas.find(p => p.id === id);
-      const { error } = await supabase.from("doc_plantillas").update({
-        nombre, tipo, contenido, activo,
-        version: (cur?.version ?? 1) + 1, updated_at: new Date().toISOString()
-      }).eq("id", id);
-      if (error) throw error;
-    } else {
-      const { data, error } = await supabase.from("doc_plantillas")
-        .insert({ nombre, tipo, contenido, activo, creado_por: uid }).select("id").single();
-      if (error) throw error;
-      plantillaId = data.id;
-    }
-
-    if (logo) {
-      const path = `plantillas/${plantillaId}/logo-${Date.now()}.${extDe(logo.name)}`;
-      const { error: eUp } = await supabase.storage.from(DOC_BUCKET).upload(path, logo, { contentType: logo.type || undefined });
-      if (eUp) throw eUp;
-      const { error: eL } = await supabase.from("doc_plantillas").update({ logo_path: path }).eq("id", plantillaId);
-      if (eL) throw eL;
-    }
-
-    msg("Plantilla guardada.", true);
-    await cargarPlantillas();
-    cargarEnFormulario(plantillas.find(p => p.id === plantillaId));
-  } catch (e) {
-    msg(e.message ?? String(e));
-  } finally {
-    btn.disabled = false;
-  }
-};
-
-// ---------- Inicio ----------
-init();
-</script>
-</body>
-</html>
+$("btnCancel
