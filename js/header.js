@@ -74,6 +74,7 @@ cont.innerHTML = `
   <div class="hdr-logo">${ICONO_DIENTE("#fff")}</div>
   <a href="${raiz}agenda.html" class="hdr-item ${actual === "agenda.html" ? "on" : ""}">Agenda</a>
   <a href="${raiz}pacientes.html" class="hdr-item ${actual === "pacientes.html" ? "on" : ""}">Pacientes</a>
+  <a href="${raiz}documentos.html" class="hdr-item ${actual === "documentos.html" ? "on" : ""}">Documentos</a>
   <a href="${raiz}cajas.html" class="hdr-item ${actual === "cajas.html" ? "on" : ""}">Cajas</a>
   <a href="${raiz}laboratorios.html" class="hdr-item ${actual === "laboratorios.html" ? "on" : ""}">Lab</a>
   <a href="${raiz}inventario.html" class="hdr-item ${actual === "inventario.html" ? "on" : ""}">Inv</a>
