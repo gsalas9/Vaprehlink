@@ -248,6 +248,7 @@ th{color:#6b7280;font-size:12px}
 .rx-thumb{height:140px;border-radius:8px;overflow:hidden;background:#f3f4f6;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .rx-thumb img{width:100%;height:100%;object-fit:cover}
 .rx-doc{font-weight:700;color:#6b7280;font-size:18px}
+.rx-pdf{width:100%;height:100%;border:0;pointer-events:none;background:#fff}
 .rx-meta{font-size:12px;color:#6b7280;margin-top:4px}
 #modalRxVer .ab-caja{display:flex;flex-direction:column;max-height:88vh}
 #rxVerLista{overflow:auto;flex:1;margin-top:12px}
@@ -1879,10 +1880,15 @@ async function cargarGaleriaRx() {
     .eq("paciente_id", Number(pacienteId)).eq("estado", "activo").is("fecha_eliminacion", null)
     .order("fecha_creacion", { ascending: false });
   if (error) { $("rxVerLista").innerHTML = `<div class="errp">${esc(error.message)}</div>`; return; }
-  const lista = data || [];
+  // Limpia espacios y saltos de línea de los datos registrados a mano (p. ej. "jpeg\n")
+  const lista = (data || []).map(x => ({
+    ...x,
+    extension: (x.extension || "").trim().toLowerCase(),
+    tipo_archivo: (x.tipo_archivo || "").trim()
+  }));
 
   // Supabase Storage: URLs firmadas en lote
-  const deSupabase = lista.filter(x => x.proveedor_almacenamiento !== "R2" && ["jpg", "jpeg", "png", "webp"].includes(x.extension));
+  const deSupabase = lista.filter(x => x.proveedor_almacenamiento !== "R2" && ["jpg", "jpeg", "png", "webp", "pdf"].includes(x.extension));
   const urls = {};
   if (deSupabase.length) {
     const { data: firmadas } = await supabase.storage.from(RX_BUCKET).createSignedUrls(deSupabase.map(rutaRx), 3600);
@@ -1890,7 +1896,7 @@ async function cargarGaleriaRx() {
   }
   // R2 (bucket público): la URL se construye directamente
   const urlsR2 = {};
-  lista.filter(x => x.proveedor_almacenamiento === "R2" && ["jpg", "jpeg", "png", "webp"].includes(x.extension))
+  lista.filter(x => x.proveedor_almacenamiento === "R2" && ["jpg", "jpeg", "png", "webp", "pdf"].includes(x.extension))
     .forEach(x => { urlsR2[x.id] = urlR2(x); });
 
   $("rxVerCount").textContent = `· ${lista.length}`;
@@ -1898,9 +1904,11 @@ async function cargarGaleriaRx() {
     ? `<div class="rx-grid">${lista.map(x => {
         const ruta = rutaRx(x);
         const url = x.proveedor_almacenamiento === "R2" ? urlsR2[x.id] : urls[ruta];
-        const miniatura = url
-          ? `<img src="${url}" alt="" loading="lazy">`
-          : `<div class="rx-doc">${esc((x.extension || "").toUpperCase())}</div>`;
+        const miniatura = !url
+          ? `<div class="rx-doc">${esc((x.extension || "").toUpperCase())}</div>`
+          : x.extension === "pdf"
+            ? `<iframe class="rx-pdf" src="${url}#page=1&toolbar=0&navpanes=0&scrollbar=0&view=FitH" loading="lazy" tabindex="-1" title="Vista previa"></iframe>`
+            : `<img src="${url}" alt="" loading="lazy">`;
         return `<div class="rx-wrap">
           ${esAdminRx ? `<button class="rx-x" data-del="${x.id}" title="Eliminar">✕</button>` : ""}
           <div class="rx-thumb" data-id="${x.id}" data-ruta="${esc(ruta)}" data-prov="${esc(x.proveedor_almacenamiento || "SUPABASE")}" data-ext="${esc(x.extension)}" title="Abrir">${miniatura}</div>
