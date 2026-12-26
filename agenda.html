@@ -116,6 +116,25 @@ select{width:100%;height:34px;border:1px solid #d1d5db;border-radius:6px;padding
 .h-top{top:0}
 .h-top,.h-bot{touch-action:none}
 .h-bot{bottom:0}
+
+/* ---- Nuevo paciente: formulario ordenado ---- */
+.fsec{font-size:11px;font-weight:600;color:#1b8ccf;text-transform:uppercase;letter-spacing:.4px;margin:16px 0 10px;padding-bottom:6px;border-bottom:1px solid #e5e7eb}
+.fsec:first-child{margin-top:4px}
+.grid-np{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px;align-items:start}
+#panelNuevo label{margin-top:0;min-width:0}
+#panelNuevo input,#panelNuevo select{width:100%;min-width:0}
+#panelNuevo .doc-row{display:flex;gap:6px}
+#panelNuevo .doc-row select{width:96px;flex:0 0 96px}
+#panelNuevo .doc-row input{flex:1;min-width:0}
+.ms-field{grid-column:span 2;display:flex;flex-direction:column;gap:4px;font-size:12px;color:#374151;min-width:0}
+.ms-wrap{position:relative}
+.ms-btn{width:100%;height:34px;border:1px solid #d1d5db;border-radius:6px;padding:0 10px;background:#fff;text-align:left;font-size:13px;font-family:inherit;color:#1f2937;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ms-panel{position:absolute;top:100%;left:0;right:0;z-index:20;margin-top:4px;max-height:260px;overflow-y:auto;background:#fff;border:1px solid #d1d5db;border-radius:6px;box-shadow:0 6px 16px rgba(0,0,0,.12);padding:6px}
+.ms-panel[hidden]{display:none}
+#panelNuevo .ms-panel label{flex-direction:row;align-items:center;gap:8px;padding:6px 4px;font-size:13px;color:#1f2937;cursor:pointer;margin-top:0}
+#panelNuevo .ms-panel input[type="checkbox"]{width:auto;height:auto;margin:0}
+@media (max-width:640px){.grid-np{grid-template-columns:1fr 1fr}.ms-field{grid-column:1/-1}}
+@media (max-width:440px){.grid-np{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -148,12 +167,9 @@ select{width:100%;height:34px;border:1px solid #d1d5db;border-radius:6px;padding
         <div class="sub" id="contador">0 citas</div>
       </div>
       <span class="sp"></span>
-      <button class="btn" id="btnBuscar">🔍 Buscar</button>
-      <button class="btn" id="btnHoy">Hoy</button>
       <div class="seg">
         <button class="on" id="btnDia">Diaria</button>
         <button id="btnSem">Semanal</button>
-        <button title="Próximamente">Global</button>
       </div>
       <button class="btn azul" id="btnAgendar">+ Agendar</button>
     </div>
@@ -229,36 +245,56 @@ select{width:100%;height:34px;border:1px solid #d1d5db;border-radius:6px;padding
       </div>
 
       <div id="panelNuevo" style="display:none">
-        <div class="grid3">
+        <div class="fsec">Datos requeridos</div>
+        <div class="grid-np">
           <label>Nombre legal *<input id="nNombres"></label>
           <label>Apellidos *<input id="nApellidos"></label>
-          <label>Documento *<div class="doc-row"><select id="nTipo"><option>DNI</option><option>CE</option><option>Pasaporte</option></select><input id="nDoc"></div></label>
-        </div>
-        <div class="grid3">
+          <label>Documento *
+            <div class="doc-row"><select id="nTipo"><option>DNI</option><option>CE</option><option>Pasaporte</option></select><input id="nDoc" inputmode="numeric"></div></label>
           <label>Fecha de nacimiento *<input type="date" id="nNac"></label>
           <label>Sexo *<select id="nSexo"><option value="">Seleccionar</option><option value="M">Masculino</option><option value="F">Femenino</option></select></label>
-          <label>E-mail<input type="email" id="nEmail"></label>
-        </div>
-        <div class="grid2">
-          <label>Teléfono móvil *<input id="nCel"></label>
+          <label>Teléfono móvil *<input id="nCel" inputmode="numeric" maxlength="9" placeholder="9 dígitos"></label>
           <label>Distrito *<select id="nDir">
             <option value="">Seleccionar</option>
-            <option>Arequipa (Cercado)</option>
-            <option>Cayma</option>
-            <option>Characato</option>
-            <option>Hunter</option>
-            <option>J. L. B. y Rivero</option>
-            <option>Mariano Melgar</option>
-            <option>Paucarpata</option>
-            <option>Sabandía</option>
-            <option>Sachaca</option>
-            <option>Socabaya</option>
-            <option>Tiabaya</option>
-            <option>Yanahuara</option>
-            <option>Otro distrito</option>
-            <option>Otra ciudad</option>
-            <option>Extranjero</option>
+            <option>Arequipa (Cercado)</option><option>Cayma</option><option>Characato</option><option>Hunter</option>
+            <option>J. L. B. y Rivero</option><option>Mariano Melgar</option><option>Paucarpata</option><option>Sabandía</option>
+            <option>Sachaca</option><option>Socabaya</option><option>Tiabaya</option><option>Yanahuara</option>
+            <option>Otro distrito</option><option>Otra ciudad</option><option>Extranjero</option>
           </select></label>
+        </div>
+
+        <div class="fsec">Datos opcionales</div>
+        <div class="grid-np">
+          <label>E-mail<input type="email" id="nEmail"></label>
+          <div class="ms-field">
+            <span>Alertas médicas</span>
+            <div class="ms-wrap" id="alertasMedicas">
+              <button type="button" class="ms-btn" id="alertasBtn">Seleccione</button>
+              <div class="ms-panel" id="alertasPanel" hidden>
+          <label><input type="checkbox" value="Sin alergias"> Sin alergias</label>
+          <label><input type="checkbox" value="Alérgico a Ambroxol"> Alérgico a Ambroxol</label>
+          <label><input type="checkbox" value="Alérgico a Amoxicilina"> Alérgico a Amoxicilina</label>
+          <label><input type="checkbox" value="Alérgico a Dextrometorfano"> Alérgico a Dextrometorfano</label>
+          <label><input type="checkbox" value="Alérgico a Diclofenaco"> Alérgico a Diclofenaco</label>
+          <label><input type="checkbox" value="Alérgico a Ibuprofeno"> Alérgico a Ibuprofeno</label>
+          <label><input type="checkbox" value="Alérgico a Keterolaco"> Alérgico a Keterolaco</label>
+          <label><input type="checkbox" value="Alérgico a la Penicilina"> Alérgico a la Penicilina</label>
+          <label><input type="checkbox" value="Alérgico a Naproxeno"> Alérgico a Naproxeno</label>
+          <label><input type="checkbox" value="Alérgico a Orfenadrina"> Alérgico a Orfenadrina</label>
+          <label><input type="checkbox" value="Alérgico a otros medicamentos"> Alérgico a otros medicamentos</label>
+          <label><input type="checkbox" value="Alérgico al tramadol"> Alérgico al tramadol</label>
+          <label><input type="checkbox" value="ARRITMIAS"> ARRITMIAS</label>
+          <label><input type="checkbox" value="ASMA"> ASMA</label>
+          <label><input type="checkbox" value="COAGULACION LENTA"> COAGULACION LENTA</label>
+          <label><input type="checkbox" value="DIABETES"> DIABETES</label>
+          <label><input type="checkbox" value="Fumador"> Fumador</label>
+          <label><input type="checkbox" value="HIPERTENSION"> HIPERTENSION</label>
+          <label><input type="checkbox" value="HIPOTIROIDISMO"> HIPOTIROIDISMO</label>
+          <label><input type="checkbox" value="OSTEOPOROSIS"> OSTEOPOROSIS</label>
+          <label><input type="checkbox" value="PACIENTE CON TRANSTORNO DE ANSIEDAD"> PACIENTE CON TRANSTORNO DE ANSIEDAD</label>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -332,11 +368,9 @@ $("cal").addEventListener("click", (e) => {
 function moverDia(n){ fecha = sumaDias(fecha, n); calMes = fecha.slice(0,7).split("-").map(Number); mostrarTitulo(); renderCal(); cargar(); }
 $("prev").onclick = () => moverDia(-1);
 $("next").onclick = () => moverDia(1);
-$("btnHoy").onclick = () => { fecha = hoy; calMes = hoy.slice(0,7).split("-").map(Number); mostrarTitulo(); renderCal(); cargar(); };
 $("calPrev").onclick = () => { calMes = calMes[1] === 1 ? [calMes[0]-1, 12] : [calMes[0], calMes[1]-1]; renderCal(); };
 $("calNext").onclick = () => { calMes = calMes[1] === 12 ? [calMes[0]+1, 1] : [calMes[0], calMes[1]+1]; renderCal(); };
 $("btnSide").onclick = () => $("side").classList.toggle("oculto");
-$("btnBuscar").onclick = () => $("hdrBuscar")?.focus();
 
 // ---------- Carga de datos ----------
 const ANIO_ACTUAL = aYMD(new Date()).slice(0, 4);
@@ -361,7 +395,7 @@ async function cargarDeSupabase(){
   let q = supabase.from("citas")
     .select(`id, paciente_id, odontologo_id, presupuesto_id, fecha_hora_inicio, fecha_hora_fin, estado,
              pacientes(nombres, apellidos, tipo_documento, numero_documento, celular),
-             odontologos(nombres, apellidos),
+             odontologos:usuarios!odontologo_id(nombres, apellidos),
              actualizado:usuarios!actualizado_por(nombres, apellidos)`)
     .gte("fecha_hora_inicio", inicio.toISOString())
     .lt("fecha_hora_inicio", fin.toISOString())
@@ -485,7 +519,7 @@ function render(){
         <div class="resp">${esc(quien)}</div>
       </div>
       <div><span class="sit ${s.c}">${s.t}</span></div>
-      <div>${c.origen === "r2" ? "" : `<a class="ic" href="pacientes.html?id=${c.paciente_id}&tab=trat" title="Ver presupuesto">📍</a>`}</div>
+      <div></div>
     </div>`;
   }).join("");
   $("vacio").style.display = filas.length ? "none" : "block";
@@ -524,7 +558,7 @@ $("profesional").addEventListener("change", () => {
 // Abre WhatsApp Web con el mensaje de confirmación ya escrito
 const DIAS_L = ["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
 function abrirWhatsApp(id){
-  const c = [...citas, ...(typeof citasSemana !== "undefined" ? citasSemana : [])].find(x => x.id === id);
+  const c = [...citas, ...(typeof citasSemana !== "undefined" ? citasSemana : [])].find(x => String(x.id) === String(id));
   if (!c) return;
   const cel = String(c.pacientes?.celular ?? "").replace(/\D/g, "");
   if (!cel) return alert("Este paciente no tiene celular registrado.");
@@ -584,7 +618,7 @@ async function cargarSemana(){
   const ini = lunesDe(fecha), fin = sumaDias(ini, 5);
   const { data, error } = await supabase.from("citas")
     .select(`id, paciente_id, odontologo_id, fecha_hora_inicio, fecha_hora_fin, estado,
-             pacientes(nombres, apellidos, celular), odontologos(nombres, apellidos)`)
+             pacientes(nombres, apellidos, celular), odontologos:usuarios!odontologo_id(nombres, apellidos)`)
     .eq("odontologo_id", semanaOdo)
     .gte("fecha_hora_inicio", `${ini}T00:00:00-05:00`)
     .lt("fecha_hora_inicio", `${fin}T23:59:59-05:00`)
@@ -703,7 +737,7 @@ $("semana").addEventListener("click", (e) => {
   if (sl && !sl.classList.contains("almuerzo")) return abrirAgendarDesde(sl.dataset.d, sl.dataset.h);
   const b = e.target.closest(".bloque");
   if (b) {
-    const c = citasSemana.find(x => x.id === b.dataset.cita);
+    const c = citasSemana.find(x => String(x.id) === b.dataset.cita);
     if (c) abrirPopup(c);
   }
 });
@@ -713,7 +747,7 @@ $("semana").addEventListener("pointerdown", (e) => {
   const h = e.target.closest(".h-top,.h-bot"); if (!h) return;
   e.preventDefault();
   const el = h.closest(".bloque");
-  const c = citasSemana.find(x => x.id === el.dataset.cita);
+  const c = citasSemana.find(x => String(x.id) === el.dataset.cita);
   const [a, b] = rangoCita(c);
   drag = { c, el, tipo: h.classList.contains("h-top") ? "top" : "bot", y0: e.clientY, a, b, na: a, nb: b, moved: false };
 });
@@ -767,15 +801,23 @@ $("confSi").onclick = async () => {
 };
 
 // ---------- Inicio ----------
+// Id de la tabla usuarios que se usa en las relaciones (id2 int4); id es el uuid de autenticación
+async function usuarioActual(){
+  const { data: { session } } = await supabase.auth.getSession();
+  const { data } = await supabase.from("usuarios").select("id2")
+    .eq("id", session?.user?.id ?? "").maybeSingle();
+  return data?.id2 ?? null;
+}
+
 async function iniciar(){
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) { location.href = "index.html"; return; }
-  uid = session.user.id;
+  uid = await usuarioActual();
 
-  const { data: ods } = await supabase.from("odontologos")
-    .select("id, nombres, apellidos").eq("activo", true).order("apellidos");
+  const { data: ods } = await supabase.from("usuarios")
+    .select("id2, nombres, apellidos").eq("odontologo", true).order("apellidos");
   $("profesional").insertAdjacentHTML("beforeend",
-    (ods || []).map(o => `<option value="${o.id}">Dr(a). ${esc(o.apellidos)} ${esc(o.nombres)}</option>`).join(""));
+    (ods || []).map(o => `<option value="${o.id2}">Dr(a). ${esc(o.apellidos)} ${esc(o.nombres)}</option>`).join(""));
 
   mostrarTitulo();
   renderCal();
@@ -833,8 +875,11 @@ $("btnAgendar").onclick = () => {
     [...$("profesional").options].filter(o => o.value).map(o => o.outerHTML).join("");
   $("fOdo").value = ""; $("fDur").value = "30"; $("fMotivo").value = "";
   $("etapa1").style.display = "block"; $("etapa2").style.display = "none";
-  $("etapa2").reset();
-  $("pacResultados").innerHTML = ""; $("pacSel").textContent = "Ningún paciente seleccionado";
+  $("etapa2").reset(); setAlertasMedicas([]);
+  $("pacResultados").innerHTML = "";
+  const qsPac = new URLSearchParams(location.search);
+  if (qsPac.get("pid")) { wiz.pid = qsPac.get("pid"); $("pacSel").textContent = "Paciente: " + (qsPac.get("nombre") || ("#" + wiz.pid)); }
+  else $("pacSel").textContent = "Ningún paciente seleccionado";
   $("fCitaMsg").textContent = "";
   document.querySelectorAll("[data-p]").forEach(b => b.classList.toggle("on", b.dataset.p === "existente"));
   $("panelExistente").style.display = "block"; $("panelNuevo").style.display = "none";
@@ -872,6 +917,17 @@ $("btnEt1").onclick = () => {
 };
 $("btnVolver").onclick = () => { $("etapa2").style.display = "none"; $("etapa1").style.display = "block"; };
 
+// Llegó desde la ficha de un paciente: abre el formulario de cita cuando el listado de profesionales esté cargado
+if (new URLSearchParams(location.search).get("pid")) {
+  const t0 = Date.now();
+  const esperar = setInterval(() => {
+    if ($("profesional").options.length > 1 || Date.now() - t0 > 5000) {
+      clearInterval(esperar);
+      $("btnAgendar").click();
+    }
+  }, 150);
+}
+
 // Etapa 2: paciente existente o nuevo
 document.querySelectorAll("[data-p]").forEach(b => b.onclick = () => {
   document.querySelectorAll("[data-p]").forEach(x => x.classList.remove("on"));
@@ -905,6 +961,35 @@ $("pacResultados").addEventListener("click", (e) => {
   $("pacResultados").innerHTML = ""; $("pacBuscar").value = "";
 });
 
+// ---------- Alertas médicas (nuevo paciente) ----------
+const alertasBtn = $("alertasBtn");
+const alertasPanel = $("alertasPanel");
+const alertasChecks = [...alertasPanel.querySelectorAll('input[type="checkbox"]')];
+const SIN_ALERGIAS = "Sin alergias";
+const esAlergia = (v) => v.startsWith("Alérgico");
+
+function actualizarTextoAlertas(){
+  const sel = alertasChecks.filter(c => c.checked).map(c => c.value);
+  alertasBtn.textContent = sel.length ? sel.join(", ") : "Seleccione";
+}
+alertasBtn.onclick = (e) => { e.stopPropagation(); alertasPanel.hidden = !alertasPanel.hidden; };
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("#alertasMedicas")) alertasPanel.hidden = true;
+});
+alertasPanel.addEventListener("change", (e) => {
+  const c = e.target;
+  if (c.checked) {
+    if (c.value === SIN_ALERGIAS) alertasChecks.forEach(o => { if (esAlergia(o.value)) o.checked = false; });
+    else if (esAlergia(c.value)) alertasChecks.find(o => o.value === SIN_ALERGIAS).checked = false;
+  }
+  actualizarTextoAlertas();
+});
+const getAlertasMedicas = () => alertasChecks.filter(c => c.checked).map(c => c.value);
+const setAlertasMedicas = (valores = []) => {
+  alertasChecks.forEach(c => c.checked = valores.includes(c.value));
+  actualizarTextoAlertas();
+};
+
 // Guardar: crea el paciente si es nuevo y luego la cita
 $("etapa2").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -921,7 +1006,8 @@ $("etapa2").addEventListener("submit", async (e) => {
       const { data: np, error: eNp } = await supabase.from("pacientes").insert({
         nombres: v.n, apellidos: v.a, tipo_documento: $("nTipo").value, numero_documento: v.d,
         fecha_nacimiento: v.f, sexo: v.s, celular: v.c,
-        email: $("nEmail").value.trim() || null, distrito: $("nDir").value
+        email: $("nEmail").value.trim() || null, distrito: $("nDir").value,
+        alertas_medicas: getAlertasMedicas()
       }).select("id").single();
       if (eNp) throw new Error(eNp.code === "23505" ? "Ya existe un paciente con ese documento." : eNp.message);
       pid = np.id;

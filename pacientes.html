@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Datos del paciente</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;color:#1f2937;background:#f5f7fa}
@@ -153,7 +152,7 @@ th{color:#6b7280;font-size:12px}
 .errp{color:#dc2626;font-size:12px;min-height:16px;margin-top:4px}
 .circ{display:inline-block;width:20px;height:20px;border:2px solid #cbd5e1;border-radius:50%;vertical-align:middle;margin-right:8px;cursor:pointer;position:relative;box-sizing:border-box}
 .circ.on{background:#16a34a;border-color:#16a34a}
-.circ.on::after{content:"";position:absolute;left:6px;top:2px;width:4px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.circ.on::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:translate(-50%,-55%) rotate(45deg)}
 .saldo-btn{cursor:pointer;font-weight:600;padding:3px 8px;border-radius:6px;border:1px solid transparent;display:inline-block}
 .saldo-btn.sel{background:#bae6fd;border-color:#0284c7}
 .deuda-p{margin-top:12px;padding:10px 12px;border-radius:8px;font-size:13px;display:flex;justify-content:space-between;align-items:center}
@@ -181,7 +180,7 @@ th{color:#6b7280;font-size:12px}
   #vPres .btn.sm{min-height:36px}
   #vPres select,#vPres input,#vPres textarea{min-height:40px;font-size:15px}
   #vPres .circ{width:26px;height:26px}
-  #vPres .circ.on::after{left:8px;top:3px}
+  #vPres .circ.on::after{left:50%;top:50%;transform:translate(-50%,-55%) rotate(45deg)}
   #vPres .saldo-btn{padding:6px 10px;font-size:15px}
   #vPres .ri{width:44px;height:44px;font-size:20px}
   #vPres th,#vPres td{padding:10px 8px}
@@ -204,6 +203,58 @@ th{color:#6b7280;font-size:12px}
   #vPres .layout{grid-template-columns:150px minmax(0,1fr);gap:12px}
   #vPres .tooth svg{width:100%;height:auto;max-width:64px}
 }
+
+/* ---- Odontograma: pestañas, tipos, arcadas y botones ---- */
+#p_cardOdo{overflow:visible!important}
+#vPres .selbar .btn.sm,#vPres .selbar .btn,#vPres #p_ddBtn{height:auto;min-height:34px;line-height:1.25;padding-top:6px;padding-bottom:6px;display:inline-flex;align-items:center;justify-content:center}
+#vPres #p_ddBtn{max-width:320px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vPres .selbar select{height:34px}
+.tnum{display:flex;flex-direction:column;align-items:center;cursor:pointer;padding:2px 0;border-radius:4px;font-size:11px;font-weight:600;color:#555}
+.tnum svg{width:22px;height:22px;fill:none;stroke:#444;stroke-width:1.2;overflow:visible;pointer-events:none}
+.tnum span{pointer-events:none}
+.tnum:hover{background:#e6f0ff}
+.tnum.sel{background:#1b8ccf;color:#fff}
+.tnum.sel svg{stroke:#fff}
+#p_arcPanel{border-top:1px solid #e5e7eb;padding-top:10px;margin-top:6px}
+#p_arcPanel[hidden]{display:none}
+.arc-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}
+.arc-it{position:relative;display:flex;flex-direction:column;align-items:center;padding:6px 2px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+.arc-it:hover{background:#eef4ff}
+.arc-it.sel{background:#e0f2fe;border-color:#7cc4ff}
+.arc-it svg{width:50px;height:50px;overflow:visible;pointer-events:none}
+.arc-it path{fill:none;stroke:#6b7280;stroke-width:2}
+.arc-it path.arc-l{stroke-width:6}
+.arc-it.sel path{stroke:#1b8ccf}
+.arc-it.sel path.arc-s{fill:#bfe3ff}
+.arc-it small{font-size:11px;color:#374151;text-align:center;margin-top:2px}
+.arc-bad{position:absolute;top:0;left:50%;transform:translateX(-50%);background:#1b8ccf;color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.arc-bad[hidden]{display:none}
+@media (max-width:1366px){.arc-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+#p_deudaBox.verde-p{cursor:pointer}
+.ab-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:300;align-items:center;justify-content:center}
+.ab-modal.abierto{display:flex}
+.ab-caja{background:#fff;border-radius:10px;width:min(640px,94vw);max-height:88vh;overflow:auto;padding:18px 20px;box-shadow:0 10px 30px rgba(0,0,0,.2);font-size:13px}
+.ab-caja .r{text-align:right}
+.ab-caja .btn.sm{height:30px;padding:0 12px;font-size:13px}
+.ab-mh{display:flex;justify-content:space-between;align-items:center;font-size:16px;margin-bottom:10px}
+.ab-disp{background:#dcfce7;color:#166534;border-radius:6px;padding:8px 12px;margin-bottom:10px}
+.ab-caja input{height:32px;border:1px solid #d1d5db;border-radius:6px;padding:0 8px;font-size:13px}
+.abono-verde{display:inline-block;background:#dcfce7;color:#166534;font-size:12px;font-weight:600;padding:4px 8px;border-radius:5px;cursor:pointer}
+#p_favorBox{background:#dcfce7;color:#166534}
+#p_det td:nth-child(2){padding-right:4px}
+#p_det td:nth-child(3){padding-left:4px}
+.iconos-tabs .ri .circ{opacity:1;cursor:pointer;width:20px;height:20px;margin:0}
+.rx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.rx-thumb{height:140px;border-radius:8px;overflow:hidden;background:#f3f4f6;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.rx-thumb img{width:100%;height:100%;object-fit:cover}
+.rx-doc{font-weight:700;color:#6b7280;font-size:18px}
+.rx-pdf{width:100%;height:100%;border:0;pointer-events:none;background:#fff}
+.rx-meta{font-size:12px;color:#6b7280;margin-top:4px}
+#modalRxVer .ab-caja{display:flex;flex-direction:column;max-height:88vh}
+#rxVerLista{overflow:auto;flex:1;margin-top:12px}
+.rx-wrap{position:relative}
+.rx-x{position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;border:none;background:rgba(0,0,0,.6);color:#fff;cursor:pointer;font-size:12px;line-height:24px;padding:0;z-index:2}
+.rx-x:hover{background:#b91c1c}
 </style>
 </head>
 <body>
@@ -219,6 +270,7 @@ th{color:#6b7280;font-size:12px}
   <span class="sp"></span>
   <button class="btn" id="btnNuevo">+ Nuevo paciente</button>
   <a class="btn" id="linkAgenda" href="agenda.html">📅 Agendar</a>
+  <button class="btn" id="btnRecibirPago">$ Recibir pago</button>
 </div>
 
 <div class="tabs">
@@ -332,6 +384,7 @@ th{color:#6b7280;font-size:12px}
       <div class="fila"><span>Abonado</span><span id="p_abonado">S/.0.00</span></div>
       <div class="fila"><b>Saldo por abonar</b><b id="p_saldo">S/.0.00</b></div>
       <div class="deuda-p" id="p_deudaBox" hidden><span id="p_deudaTit">Deuda</span><b id="p_deudaVal">S/.0.00</b></div>
+      <div class="deuda-p" id="p_favorBox" hidden><span>Abono libre</span><b id="p_favorVal">S/.0.00</b></div>
     </div>
 
     <div class="card">
@@ -346,6 +399,11 @@ th{color:#6b7280;font-size:12px}
     </div>
 
     <div class="card">
+      <h4>Deuda total del paciente</h4>
+      <div class="fila"><span>Suma de saldos de todos sus tratamientos</span><b class="rojo" id="p_deudaPac">S/.0.00</b></div>
+    </div>
+
+    <div class="card">
       <h4>Citas del paciente</h4>
       <div id="p_citas"></div>
     </div>
@@ -353,15 +411,19 @@ th{color:#6b7280;font-size:12px}
 
   <!-- Centro: odontograma, prestaciones, pagos y comentarios -->
   <main>
-    <section class="card">
+    <section class="card" id="p_cardOdo">
       <div class="tabs">
-        <button class="t">Mixta</button>
-        <button class="t on">Permanente</button>
-        <button class="t">Temporal</button>
+        <button class="t" data-tipo="mixta">Mixta</button>
+        <button class="t on" data-tipo="permanente">Permanente</button>
+        <button class="t" data-tipo="temporal">Temporal</button>
         <span style="color:#6b7280;font-size:12px">Odontograma Internacional FDI</span>
+        <button class="t" id="p_btnArc" style="margin-left:auto">Arcadas y Sextantes ▾</button>
       </div>
       <div class="legend" id="p_leyenda"></div>
       <div class="odo" id="p_odo"></div>
+      <div id="p_arcPanel" hidden>
+        <div class="arc-grid" id="p_arcLista"></div>
+      </div>
       <div class="selbar">
         <span class="muted" id="p_selTxt" style="color:#6b7280">Seleccione una cara o el número de una pieza.</span>
       </div>
@@ -387,7 +449,7 @@ th{color:#6b7280;font-size:12px}
         <b id="p_sumaPrest">S/.0.00</b>
       </div>
       <table>
-        <thead><tr><th>Prestación</th><th>Pieza</th><th class="r">Dscto</th><th class="r">Precio</th><th class="r">Saldo</th><th></th></tr></thead>
+        <thead><tr><th style="width:28px"></th><th>Pieza</th><th>Prestación</th><th class="r">Precio</th><th class="r">Dscto</th><th class="r">Subtotal</th><th class="r">Saldo</th><th></th></tr></thead>
         <tbody id="p_det"></tbody>
       </table>
     </section>
@@ -399,7 +461,7 @@ th{color:#6b7280;font-size:12px}
         </select></h4>
       <form class="form" id="p_fPago">
         <input id="p_monto" type="number" step="0.01" min="0.01" placeholder="Monto" style="width:120px" required>
-        <select id="p_metodo"><option>Efectivo</option><option>Tarjeta</option><option>Transferencia</option><option>Yape</option><option>Plin</option></select>
+        <select id="p_metodo"><option>Efectivo</option><option>Tarjeta</option><option>Transferencia</option><option>Yape</option></select>
         <input id="p_ref" placeholder="Referencia" style="width:160px">
         <button class="btn azul sm">Registrar pago</button>
       </form>
@@ -426,8 +488,91 @@ th{color:#6b7280;font-size:12px}
   </main>
 </div>
 
+<div class="ab-modal" id="modalAbono">
+  <div class="ab-caja">
+    <div class="ab-mh"><b>Distribuir abono libre</b><button class="btn sm" id="abCerrar">✕</button></div>
+    <div class="ab-disp">Abono libre disponible: <b id="abDisp">S/.0.00</b></div>
+    <table>
+      <thead><tr><th>Tratamiento</th><th class="r">Total</th><th class="r">Deuda (saldo)</th><th class="r">Monto a aplicar</th></tr></thead>
+      <tbody id="abFilas"></tbody>
+    </table>
+    <div class="errp" id="abMsg"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;flex-wrap:wrap;gap:10px">
+      <span>Sin distribuir: <b id="abRest">S/.0.00</b></span>
+      <div style="display:flex;gap:8px"><button class="btn sm" id="abCancelar">Cancelar</button><button class="btn azul sm" id="abGuardar">Aplicar abono</button></div>
+    </div>
+  </div>
+</div>
+
+<div id="modalAplic" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:300;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:10px;padding:18px 20px;width:min(440px,94vw);box-shadow:0 10px 30px rgba(0,0,0,.2)">
+    <div style="font-weight:700;font-size:16px;margin-bottom:8px">Aplicar saldo a favor</div>
+    <div id="apl_txt" style="font-size:13px;line-height:1.6"></div>
+    <label style="display:block;margin-top:12px;font-size:13px">Monto a aplicar
+      <input id="apl_monto" type="number" step="0.01" min="0.01" style="width:100%;height:36px;margin-top:4px;border:1px solid #d1d5db;border-radius:6px;padding:0 10px;box-sizing:border-box"></label>
+    <div id="apl_msg" style="color:#c00;font-size:13px;min-height:18px;margin-top:8px"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px">
+      <button class="btn sm" id="apl_no">Cancelar</button>
+      <button class="btn azul sm" id="apl_si">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<div class="ab-modal" id="modalEvol">
+  <div class="ab-caja" style="width:min(680px,94vw)">
+    <div class="ab-mh">
+      <div><b>Nueva evolución</b><div id="ev_pac" class="gris" style="margin-top:2px"></div></div>
+      <button class="btn sm" id="ev_cerrar">✕</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+      <label>Profesional<select id="ev_prof"></select></label>
+      <label>Fecha<input type="date" id="ev_fecha"></label>
+    </div>
+    <textarea id="ev_txt" rows="6" placeholder="Escribe la evolución" style="width:100%;border:1px solid #d1d5db;border-radius:6px;padding:10px;font-size:13px;font-family:inherit;resize:vertical"></textarea>
+    <div class="errp" id="ev_msg"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+      <button class="btn sm" id="ev_cancelar">Cancelar</button>
+      <button class="btn azul sm" id="ev_guardar">Guardar evolución</button>
+    </div>
+  </div>
+</div>
+<div class="ab-modal" id="modalRxVer">
+  <div class="ab-caja" style="width:min(640px,94vw)">
+    <div class="ab-mh">
+      <div><b>Rx y Documentos</b> <span class="gris" id="rxVerCount"></span></div>
+      <button class="btn sm" id="rxVerCerrar">✕</button>
+    </div>
+    <div class="gris" style="text-transform:uppercase;font-size:12px;letter-spacing:.3px" id="rxVerPac"></div>
+    <div id="rxVerLista"></div>
+    <button class="btn azul" id="rxVerAgregar" style="width:100%;margin-top:12px">+ Agregar archivo</button>
+  </div>
+</div>
+<div class="ab-modal" id="modalRx">
+  <div class="ab-caja" style="width:min(560px,94vw)">
+    <div class="ab-mh">
+      <div><b>Rx y documentos</b><div id="rx_pac" class="gris" style="margin-top:2px"></div></div>
+      <button class="btn sm" id="rx_cerrar">✕</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+      <label>Tipo<select id="rx_tipo"><option>RX</option><option>Documento</option></select></label>
+      <label>Comentario (opcional)<input id="rx_coment" maxlength="300"></label>
+    </div>
+    <label style="display:block">Archivos
+      <input type="file" id="rx_files" multiple accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx" style="display:block;margin-top:4px;width:100%">
+    </label>
+    <div class="gris" style="margin-top:6px">Formatos: JPG, PNG, WEBP, PDF, DOC, DOCX. Máximo 20 MB por archivo.</div>
+    <div id="rx_lista" style="margin-top:10px;font-size:13px;line-height:1.7"></div>
+    <div class="errp" id="rx_msg"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+      <button class="btn sm" id="rx_cancelar">Cancelar</button>
+      <button class="btn azul sm" id="rx_subir">Subir archivos</button>
+    </div>
+  </div>
+</div>
+
 <script type="module">
 import { supabase } from "./js/supabase.js";
+import { setRol, puede, esDoctor } from "./js/roles.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
@@ -446,8 +591,9 @@ let _usuarioId;
 async function usuarioActual(){
   if (_usuarioId !== undefined) return _usuarioId;
   const { data: { session } } = await supabase.auth.getSession();
-  const { data } = await supabase.from("usuarios").select("id2")
+  const { data } = await supabase.from("usuarios").select("id2, rol")
     .eq("id", session?.user?.id ?? "").maybeSingle();
+  setRol(data?.rol);
   _usuarioId = data?.id2 ?? null;
   return _usuarioId;
 }
@@ -533,7 +679,7 @@ document.querySelectorAll(".side .it").forEach(it => it.onclick = async () => {
 async function cargarCitas(){
   if (!pid) { $("citasT").innerHTML = ""; $("citasVacio").textContent = "Guarde el paciente para ver sus citas."; return; }
   const { data, error } = await supabase.from("citas")
-    .select("fecha_hora_inicio, estado, odontologos(nombres, apellidos)")
+    .select("fecha_hora_inicio, estado, odontologos:usuarios!odontologo_id(nombres, apellidos)")
     .eq("paciente_id", pid).order("fecha_hora_inicio", { ascending: false });
   if (error) return mostrar("Error: " + error.message);
   const f = (iso, o) => new Date(iso).toLocaleString("es-PE", { timeZone: "America/Lima", ...o });
@@ -553,9 +699,16 @@ function verVista(v){
   $("vCitas").hidden = true;
   $("vTrat").hidden = v !== "trat";
   $("vPagos").hidden = v !== "pagos";
-  $("tabDatos").classList.toggle("on", v === "datos");
+
+  $("tabDatos").hidden = !puede('verDatosPersonales');
+  $("tabPagos").hidden = !puede('verPagosRealizados');
+
+  if (v === "datos" && !puede('verDatosPersonales')) return verVista("trat");
+  if (v === "pagos" && !puede('verPagosRealizados')) return verVista("trat");
+
+  $("tabDatos").classList.toggle("on", v === "datos" && !$("tabDatos").hidden);
   $("tabTrat").classList.toggle("on", v === "trat");
-  $("tabPagos").classList.toggle("on", v === "pagos");
+  $("tabPagos").classList.toggle("on", v === "pagos" && !$("tabPagos").hidden);
   if (v !== "datos" && !pid) return mostrar("Guarde el paciente primero para ver esta sección.");
   if (v === "trat") cargarTrat();
   if (v === "pagos") cargarPagos();
@@ -567,18 +720,32 @@ $("tabPagos").onclick = () => verVista("pagos");
 const soles = (n) => "S/." + Number(n || 0).toFixed(2);
 const fechaCorta = (iso) => new Date(iso).toLocaleDateString("es-PE",
   { timeZone: "America/Lima", day: "2-digit", month: "short", year: "numeric" });
-let trat = [], pagosTrat = [];
+let trat = [], pagosTrat = [], estadoTrat = [];
+let cacheTratData = null;
+let cacheTratPid = null;
+let timerTrat = null;
+const invalidarCacheTrat = () => { cacheTratData = null; cacheTratPid = null; };
 
 async function cargarTrat(){
+  if (cacheTratPid === pid && cacheTratData) {
+    trat = cacheTratData.trat;
+    pagosTrat = cacheTratData.pagos;
+    await cargarSaldos();
+    renderTrat();
+    return;
+  }
   const [{ data, error }, { data: pg }] = await Promise.all([
     supabase.from("presupuestos")
-      .select("id, numero, total, estado, created_at, presupuesto_detalles(id), usuarios!usuario_id(nombres, apellidos)")
+      .select("id, numero, total, estado, created_at, presupuesto_detalles(id, subtotal, realizada), usuarios!usuario_id(nombres, apellidos), evoluciones(fecha_evolucion, fecha_creacion, usuarios!usuario_id(nombres, apellidos))")
       .eq("paciente_id", pid).order("created_at", { ascending: false }),
     supabase.from("pagos").select("presupuesto_id, monto, estado").eq("paciente_id", pid)
   ]);
   if (error) return mostrar("Error: " + error.message);
   trat = data || [];
   pagosTrat = pg || [];
+  cacheTratData = { trat: [...trat], pagos: [...pagosTrat] };
+  cacheTratPid = pid;
+  await cargarSaldos();
   renderTrat();
 }
 
@@ -594,20 +761,30 @@ function renderTrat(){
   $("resumenTrat").textContent = `${trat.length} tratamientos · ordenados por fecha de creación`;
 
   const tarjeta = (t) => {
-    const total = Number(t.total), pag = pagadoDe(t.id), saldo = total - pag;
+    const total = Number(t.total), pag = pagadoDe(t.id);
+    const realizado = (t.presupuesto_detalles || []).filter(d => d.realizada).reduce((s, d) => s + Number(d.subtotal), 0);
+    const saldo = saldoPres[t.id] || 0, libre = realizado > 0 && saldo <= 0.005 && favorActual > 0.005;
     const n = (t.presupuesto_detalles || []).length;
-    const pct = total > 0 ? Math.min(100, Math.round(pag / total * 100)) : 0;
+    const pct = total > 0 ? Math.min(100, Math.round(realizado / total * 100)) : 0;
+    const evs = (t.evoluciones || []).slice().sort((a, b) =>
+      b.fecha_evolucion > a.fecha_evolucion ? 1 : b.fecha_evolucion < a.fecha_evolucion ? -1
+      : String(b.fecha_creacion).localeCompare(String(a.fecha_creacion)));
+    const ult = evs[0];
+    const ultimaEvo = ult
+      ? `${ult.fecha_evolucion.split("-").reverse().join("/")} · ${ult.usuarios ? "Dr(a). " + esc(ult.usuarios.apellidos) + " " + esc(ult.usuarios.nombres) : "Sin profesional"}`
+      : "Sin evoluciones";
     const prof = t.usuarios ? `Dr(a). ${esc(t.usuarios.apellidos)} ${esc(t.usuarios.nombres)}` : "Sin profesional";
     return `<div class="trat" data-id="${t.id}">
       <div class="tcol1"><b>Tratamiento</b> <span class="gris">#${esc(t.numero)}</span>
         <div class="gris">${prof} · General</div>
         <div class="gris">Creado: ${fechaCorta(t.created_at)}</div></div>
       <div class="tcol2"><div class="gris">${n} prestaciones</div>
-        <div class="barra"><span style="width:${pct}%"></span></div><small>${pct}%</small></div>
+        <div class="barra"><span style="width:${pct}%"></span></div><small>${pct}%</small>
+        <div class="gris">Última evolución: ${ultimaEvo}</div></div>
       <div class="tcol3"><div class="gris">Total presupuesto</div><b>${soles(total)}</b></div>
       <div class="tcol3"><div class="gris">Abonado</div><b>${soles(pag)}</b></div>
       <div class="tcol3"><div class="gris">Saldo por abonar</div>
-        <b class="${saldo > 0 ? "rojo" : ""}">${soles(saldo)}</b>${saldo > 0 ? '<br><span class="etq">Deudas</span>' : ""}</div>
+        ${libre ? `<span class="abono-verde" data-pagos="${t.id}">Abono libre</span>` : `<b class="${saldo > 0 ? "rojo" : ""}" data-pagos="${t.id}" style="cursor:pointer">${soles(saldo)}</b>${saldo > 0 ? '<br><span class="etq">Deudas</span>' : ""}`}</div>
       <div class="flecha">›</div><button class="trash" data-borrar="${t.id}" title="Eliminar tratamiento">🗑</button></div>`;
   };
   $("listaTrat").innerHTML =
@@ -616,14 +793,25 @@ function renderTrat(){
   $("tratVacio").textContent = lista.length ? "" : "Este paciente no tiene tratamientos.";
 }
 $("filtroTrat").onchange = renderTrat;
-$("buscarTrat").oninput = renderTrat;
+$("buscarTrat").oninput = () => {
+  clearTimeout(timerTrat);
+  timerTrat = setTimeout(renderTrat, 200);
+};
 // Al hacer clic en un tratamiento se abre su presupuesto
 $("listaTrat").addEventListener("click", (e) => {
   const b = e.target.closest("[data-borrar]");
   if (b) return borrarTratamiento(b.dataset.borrar);
+  const sp = e.target.closest("[data-pagos]");
+  if (sp) return irPagosTrat(sp.dataset.pagos);
   const c = e.target.closest(".trat");
   if (c) verPresupuesto(c.dataset.id);
 });
+
+// Abre el tratamiento y lleva a la sección de pagos
+async function irPagosTrat(id){
+  await verPresupuesto(id);
+  $("p_pagos").scrollIntoView({ behavior: "smooth", block: "start" });
+}
 
 async function cargarPagos(){
   const [{ data, error }, { data: pres }] = await Promise.all([
@@ -663,7 +851,7 @@ function verPresupuesto(id){
   verVista("trat");
   $("vTrat").hidden = true;
   $("vPres").hidden = false;
-  window.__pres(id);
+  return window.__pres(id);
 }
 
 async function borrarTratamiento(id){
@@ -674,6 +862,7 @@ async function borrarTratamiento(id){
   const { error } = await supabase.from("presupuestos").delete().eq("id", id);
   if (error) return mostrar("Error: " + error.message);
   mostrar("Tratamiento eliminado.", true);
+  invalidarCacheTrat();
   cargarTrat();
 }
 
@@ -700,18 +889,34 @@ $("pagosT").addEventListener("click", async (e) => {
   op.closest(".menu-pago").classList.remove("abierto");
   if (op.dataset.op === "comprobante") return generarComprobante(pago);
   if (op.dataset.op === "eliminar") {
-    if (!confirm("¿Eliminar este pago? Esta acción no se puede deshacer.")) return;
-    const { error } = await supabase.from("pagos").delete().eq("id", id);
-    if (error) return mostrar("Error: " + error.message);
+    if (!confirm("¿Eliminar este pago? Si su saldo a favor ya se aplicó a prestaciones, esas aplicaciones se revertirán y esas prestaciones volverán a quedar pendientes. Esta acción no se puede deshacer.")) return;
+    const { error } = await supabase.rpc("eliminar_pago", { p_pago: Number(id) });
+    if (error) return alert("No se pudo eliminar el pago: " + (error.message || error));
     mostrar("Pago eliminado.", true);
+    invalidarCacheTrat();
     cargarPagos();
   }
   // Enviar pago, modificar pago y devolución: pendientes de implementar
 });
 
-function generarComprobante(p){
+let _jspdfCargando = null;
+function cargarJsPDF(){
+  if (window.jspdf) return Promise.resolve(window.jspdf);
+  if (!_jspdfCargando) {
+    _jspdfCargando = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
+      s.onload = () => resolve(window.jspdf);
+      s.onerror = () => reject(new Error("No se pudo cargar jsPDF"));
+      document.head.appendChild(s);
+    });
+  }
+  return _jspdfCargando;
+}
+
+async function generarComprobante(p){
   if (!p) return;
-  const { jsPDF } = window.jspdf;
+  const { jsPDF } = await cargarJsPDF();
   const doc = new jsPDF();
   const recibio = p.usuarios ? `${p.usuarios.nombres} ${p.usuarios.apellidos}` : "—";
   doc.setFontSize(16); doc.setFont(undefined, "bold"); doc.text("Clínica Vapreh", 20, 22);
@@ -753,6 +958,22 @@ let PRES_ID = null;
 const CARAS = ["S","I","M","D","O"];
 const UP = [18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28];
 const LO = [48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38];
+// Temporal (según temp.jpeg) y mixta (dentición mixta: incisivos y primeros molares permanentes, caninos y segundos molares temporales)
+const UP_TEMP = [55,54,53,52,51,61,62,63,64,65];
+const LO_TEMP = [85,84,83,82,81,71,72,73,74,75];
+const UP_MIXTA = [16,55,54,53,12,11,21,22,63,64,65,26];
+const LO_MIXTA = [46,85,84,83,42,41,31,32,73,74,75,36];
+// Sextantes y arcadas: piezas seleccionables para prestaciones
+const ARCS = [
+  {k:"S1", n:"Sextante 1", d:"M46,46 L46,4 L4,46 Z"},
+  {k:"S2", n:"Sextante 2", d:"M4,4 L25,46 L46,4"},
+  {k:"S3", n:"Sextante 3", d:"M4,4 L4,46 L46,46 Z"},
+  {k:"S4", n:"Sextante 4", d:"M4,4 L46,4 L4,46 Z"},
+  {k:"S5", n:"Sextante 5", d:"M4,46 L25,4 L46,46 Z"},
+  {k:"S6", n:"Sextante 6", d:"M4,4 L46,4 L46,46 Z"},
+  {k:"AS", n:"Arcada Superior", arc:"M6,44 A19,19 0 0 1 44,44"},
+  {k:"AI", n:"Arcada Inferior", arc:"M6,6 A19,19 0 0 0 44,6"}
+];
 const DIAG = [
   {c:"caries", n:"Caries", col:"#d62828"},
   {c:"restauracion_defectuosa", n:"Restauración defectuosa", col:"#f77f00"},
@@ -764,12 +985,20 @@ const DIAG = [
 let uid = null, pres = null, detalles = [], pagos = [], prests = [], citas = [], nDocs = 0;
 const sel = new Set();
 let diag = {};
+let tipoOdo = "permanente";
+let selArc = new Set();
 
 // ---------- Odontograma (dibujo anatómico) ----------
+// Números de pieza con punto entre dígitos: 43 -> 4.3 (solo visualización)
+function fmtPieza(n){
+  const t = String(n);
+  return /^\d{2}$/.test(t) ? t[0] + "." + t[1] : t;
+}
 function dienteSVG(n, upper){
   const t=n%10, cx=30, ty=40, by=70, d=6;
-  const tipo = t<=2?"inc":t===3?"can":t<=5?"pre":"mol";
-  const w={inc:22,can:24,pre:28,mol:36}[tipo];
+  const prim = Math.floor(n/10) >= 5;   // dientes temporales: 5x, 6x, 7x, 8x
+  const tipo = t<=2?"inc":t===3?"can":(prim?"mol":t<=5?"pre":"mol");
+  const w={inc:22,can:24,pre:28,mol:prim?30:36}[tipo];
   const x0=cx-w/2, x1=cx+w/2;
   let crown;
   if(tipo==="can") crown=`M${x0},${ty} H${x1} V${by-14} L${cx},${by+2} L${x0},${by-14} Z`;
@@ -793,16 +1022,57 @@ function dienteSVG(n, upper){
     </g></svg>`;
 }
 function construirOdo(){
-  let h = "";
-  [UP, LO].forEach((arr, idx) => {
-    if (idx === 1) h += '<div class="sep"></div>';
-    arr.forEach(n => h += `<div class="tooth"><div class="num" data-n="${n}">${n}</div>${dienteSVG(n, idx===0)}</div>`);
-  });
+  let h = "", cols;
+  if (tipoOdo === "temporal") {
+    cols = UP_TEMP.length;
+    const circ = (n) => `<div class="num tnum" data-n="${n}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><span>${String(n)[0]}.${String(n)[1]}</span></div>`;
+    h += UP_TEMP.map(n => `<div class="tooth">${dienteSVG(n, true)}</div>`).join("");
+    h += UP_TEMP.map(circ).join("");
+    h += '<div class="sep"></div>';
+    h += LO_TEMP.map(circ).join("");
+    h += LO_TEMP.map(n => `<div class="tooth">${dienteSVG(n, false)}</div>`).join("");
+  } else {
+    const [up, lo] = tipoOdo === "mixta" ? [UP_MIXTA, LO_MIXTA] : [UP, LO];
+    cols = up.length;
+    [up, lo].forEach((arr, idx) => {
+      if (idx === 1) h += '<div class="sep"></div>';
+      arr.forEach(n => h += `<div class="tooth"><div class="num" data-n="${n}">${fmtPieza(n)}</div>${dienteSVG(n, idx===0)}</div>`);
+    });
+  }
+  $("p_odo").style.gridTemplateColumns = `repeat(${cols}, minmax(0,1fr))`;
   $("p_odo").innerHTML = h;
   $("p_leyenda").innerHTML = DIAG.map(d => `<span><i style="background:${d.col}"></i>${d.n}</span>`).join("");
   $("p_diagSel").innerHTML = DIAG.map((d,i) => `<option value="${i}">${d.n}</option>`).join("");
+  construirArcadas();
 }
 function errorPieza(t){ $("p_errPieza").textContent = t; }
+
+function marcarTipo(){
+  document.querySelectorAll("#vPres [data-tipo]").forEach(b => b.classList.toggle("on", b.dataset.tipo === tipoOdo));
+}
+document.querySelectorAll("#vPres [data-tipo]").forEach(b => b.onclick = async () => {
+  if (b.dataset.tipo === tipoOdo) return;
+  tipoOdo = b.dataset.tipo;
+  marcarTipo(); construirOdo(); pintar();
+  await window.guardarOdontograma(true);   // guarda el tipo en diagnostico_odontograma
+});
+
+function construirArcadas(){
+  $("p_arcLista").innerHTML = ARCS.map(a => `<div class="arc-it ${selArc.has(a.k) ? "sel" : ""}" data-arc="${a.k}">
+      <span class="arc-bad" ${selArc.has(a.k) ? "" : "hidden"}>1</span>
+      <svg viewBox="0 0 50 50"><path class="${a.arc ? "arc-l" : "arc-s"}" d="${a.arc ?? a.d}"/></svg>
+      <small>${a.n}</small></div>`).join("");
+}
+$("p_arcLista").addEventListener("click", (e) => {
+  const it = e.target.closest("[data-arc]"); if (!it) return;
+  const k = it.dataset.arc;
+  selArc.has(k) ? selArc.delete(k) : selArc.add(k);
+  construirArcadas(); pintar();
+});
+$("p_btnArc").onclick = () => {
+  $("p_arcPanel").hidden = !$("p_arcPanel").hidden;
+  $("p_btnArc").textContent = $("p_arcPanel").hidden ? "Arcadas y Sextantes ▾" : "Arcadas y Sextantes ▴";
+};
 
 function renderDD(){
   const palabras = $("p_ddBuscar").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -839,7 +1109,7 @@ $("p_ddLista").addEventListener("click", (e) => {
 });
 
 function pintar(){
-  if (sel.size) errorPieza("");
+  if (sel.size || selArc.size) errorPieza("");
   document.querySelectorAll("polygon").forEach(p => {
     const k = p.dataset.k;
     p.classList.toggle("sel", sel.has(k));
@@ -849,9 +1119,9 @@ function pintar(){
   document.querySelectorAll(".num").forEach(el => el.classList.toggle("sel", CARAS.every(f => sel.has(el.dataset.n + "-" + f))));
   const g = {};
   sel.forEach(k => { const [n,f] = k.split("-"); (g[n] ??= []).push(f); });
-  $("p_selTxt").textContent = Object.keys(g).length
-    ? Object.keys(g).sort((a,b)=>a-b).map(n => `Pieza ${n} (${g[n].sort().join(", ")})`).join(" · ")
-    : "Seleccione una cara o el número de una pieza.";
+  const partes = Object.keys(g).sort((a,b)=>a-b).map(n => `Pieza ${fmtPieza(n)} (${g[n].sort().join(", ")})`);
+  ARCS.forEach(a => { if (selArc.has(a.k)) partes.push(a.n); });
+  $("p_selTxt").textContent = partes.length ? partes.join(" · ") : "Seleccione una cara o el número de una pieza.";
 }
 $("p_odo").addEventListener("click", (e) => {
   const p = e.target.closest("polygon"), num = e.target.closest(".num");
@@ -863,24 +1133,25 @@ $("p_odo").addEventListener("click", (e) => {
   } else return;
   pintar();
 });
-$("p_limpiar").onclick = () => { sel.clear(); pintar(); };
+$("p_limpiar").onclick = () => { sel.clear(); selArc.clear(); construirArcadas(); pintar(); };
 
 // Agregar prestación a las piezas seleccionadas (una línea por pieza)
 $("p_btnPrest").onclick = async () => {
-  if (!sel.size) return errorPieza("Seleccione al menos una pieza o cara.");
+  if (!sel.size && !selArc.size) return errorPieza("Seleccione al menos una pieza, cara, sextante o arcada.");
   if (!prestSel) return mostrar("Seleccione una prestación.");
   if (!pres) return mostrar("Primero cree un presupuesto con \"+ Nuevo presupuesto\".");
   const p = prestSel;
   const g = {};
   sel.forEach(k => { const [n,f] = k.split("-"); (g[n] ??= []).push(f); });
-  const filas = Object.keys(g).sort((a,b)=>a-b).map(n => ({
-    presupuesto_id: pres.id, prestacion_id: p.id, descripcion: p.nombre,
-    pieza: `${n} (${g[n].sort().join(", ")})`, precio_unitario: p.precio_base,
-    descuento: 0, subtotal: p.precio_base
-  }));
+  const base = { presupuesto_id: pres.id, prestacion_id: p.id, descripcion: p.nombre,
+                 precio_unitario: p.precio_base, descuento: 0, subtotal: p.precio_base };
+  const filas = [
+    ...Object.keys(g).sort((a,b)=>a-b).map(n => ({ ...base, pieza: `${n} (${g[n].sort().join(", ")})` })),
+    ...ARCS.filter(a => selArc.has(a.k)).map(a => ({ ...base, pieza: a.n }))
+  ];
   const { error } = await supabase.from("presupuesto_detalles").insert(filas);
   if (error) return mostrarError(error);
-  sel.clear(); pintar();
+  sel.clear(); selArc.clear(); construirArcadas(); pintar();
   await recalcular(); await cargarAsignaciones(); render();
 };
 
@@ -893,22 +1164,23 @@ $("p_btnDiag").onclick = async () => {
   await window.guardarOdontograma();
   mostrar(`Diagnóstico "${d.n}" marcado y guardado.`, true);
 };
-window.guardarOdontograma = async () => {
+window.guardarOdontograma = async (silencioso = false) => {
   const odontograma = {};
   Object.entries(diag).forEach(([k, cod]) => { const [n,f] = k.split("-"); (odontograma[n] ??= {})[f] = cod; });
   const { error } = await supabase.from("diagnostico_odontograma")
-    .upsert({ paciente_id: pacienteId, odontograma, usuario_id: uid }, { onConflict: "paciente_id" });
+    .upsert({ paciente_id: pacienteId, tipo: tipoOdo, odontograma, usuario_id: uid }, { onConflict: "paciente_id" });
   if (error) return mostrarError(error);
-  mostrar("Odontograma guardado.", true);
+  if (!silencioso) mostrar("Odontograma guardado.", true);
 };
 async function cargarOdontograma(){
   const { data, error } = await supabase.from("diagnostico_odontograma")
-    .select("odontograma").eq("paciente_id", pacienteId).maybeSingle();
+    .select("odontograma, tipo").eq("paciente_id", pacienteId).maybeSingle();
   if (error) return mostrarError(error);
   diag = {};
   Object.entries(data?.odontograma ?? {}).forEach(([n, caras]) =>
     Object.entries(caras).forEach(([f, cod]) => diag[n + "-" + f] = cod));
-  pintar();
+  tipoOdo = data?.tipo ?? "permanente";
+  marcarTipo(); construirOdo(); pintar();
 }
 
 // ---------- Inicio ----------
@@ -919,20 +1191,21 @@ async function iniciar(){
   construirOdo();
   if (!pacienteId) return mostrar("Falta el paciente. Abra esta página desde la agenda.");
 
-  const { data: prs } = await supabase.from("prestaciones").select("id, nombre, precio_base, categoria_id").eq("activo", true).order("nombre");
-  const { data: cats } = await supabase.from("categorias_prestaciones").select("id, nombre").eq("activo", true).order("nombre");
+  const [{ data: prs }, { data: cats }] = await Promise.all([
+    supabase.from("prestaciones").select("id, nombre, precio_base, categoria_id").eq("activo", true).order("nombre"),
+    supabase.from("categorias_prestaciones").select("id, nombre").eq("activo", true).order("nombre"),
+    cargarOdontograma(),
+    cargarCitas(),
+    cargarUltimo()
+  ]);
   categorias = cats || [];
   prests = prs || [];
   renderDD();
-
-  await cargarOdontograma();
-  await cargarCitas();
-  await cargarUltimo();
 }
 
 async function cargarCitas(){
   const { data } = await supabase.from("citas")
-    .select("id, fecha_hora_inicio, fecha_hora_fin, estado, odontologos(apellidos)")
+    .select("id, fecha_hora_inicio, fecha_hora_fin, estado, odontologos:usuarios!odontologo_id(apellidos)")
     .eq("paciente_id", pacienteId).order("fecha_hora_inicio", { ascending: false }).limit(5);
   citas = data || [];
   $("p_citas").innerHTML = citas.length ? citas.map(c => {
@@ -951,11 +1224,11 @@ async function cargarCitas(){
 function renderBarra(){
   const atendidas = citas.filter(c => c.estado === "atendida").length;
   const iconos = [
-    ["✎", "Evoluciones", atendidas],
+    ['<span class="circ on"></span>', "Evoluciones", atendidas],
     ["℞", "Recetas", 0],
     ["⚗", "Órdenes médicas", 0],
     ["📄", "Documentos clínicos", nDocs],
-    ["🖼", "Rx y documentos", 0],
+    ["🖼", "Rx y documentos", nImg],
     ["📊", "Periodontograma", 0],
     ["⚠", "Antecedentes médicos", 0]
   ];
@@ -981,69 +1254,196 @@ async function cargarUltimo(){
   await cargarDetalle();
 }
 
-let categorias = [], catActual = null, prestSel = null, selSaldo = new Set(), pagadoPor = {};
+let categorias = [], catActual = null, prestSel = null, selSaldo = new Set(), pagadoPor = {}, conEvolucion = new Set(), evolMap = {}, evRegistroId = null;
 
 async function cargarAsignaciones(){
   pagadoPor = {};
   const ids = detalles.map(d => d.id);
   if (!ids.length) return;
-  const { data } = await supabase.from("pago_asignaciones")
-    .select("detalle_id, monto, pagos!inner(estado)").in("detalle_id", ids);
-  (data || []).filter(a => a.pagos?.estado === "confirmado")
+  const [{ data: asig }, { data: apl }] = await Promise.all([
+    supabase.from("pago_asignaciones").select("detalle_id, monto, pagos!inner(estado)").in("detalle_id", ids),
+    supabase.from("pagos_saldo_paciente").select("detalle_id, monto").eq("tipo", "aplicacion").in("detalle_id", ids)
+  ]);
+  (asig || []).filter(a => a.pagos?.estado === "confirmado")
     .forEach(a => pagadoPor[a.detalle_id] = (pagadoPor[a.detalle_id] || 0) + Number(a.monto));
+  (apl || []).forEach(m => pagadoPor[m.detalle_id] = (pagadoPor[m.detalle_id] || 0) + Number(m.monto));
 }
 
-// Abono libre (pagos sin asignar) -> prestaciones realizadas con saldo pendiente, de menor saldo a mayor.
-// Crea las filas en pago_asignaciones; devuelve true si insertó alguna.
-async function aplicarAbonoLibre(){
-  const confirmados = pagos.filter(p => p.estado === "confirmado");
-  if (!confirmados.length) return false;
-  const { data: asig } = await supabase.from("pago_asignaciones")
-    .select("pago_id, monto").in("pago_id", confirmados.map(p => p.id));
-  const usado = {};
-  (asig || []).forEach(a => usado[a.pago_id] = (usado[a.pago_id] || 0) + Number(a.monto));
-  const libres = confirmados
-    .map(p => ({ pago_id: p.id, libre: Number(p.monto) - (usado[p.id] || 0) }))
-    .filter(x => x.libre > 0.005);
-  const pendientes = detalles.filter(d => d.realizada)
-    .map(d => ({ id: d.id, saldo: Number(d.subtotal) - (pagadoPor[d.id] || 0) }))
-    .filter(x => x.saldo > 0.005)
-    .sort((x, y) => x.saldo - y.saldo);
+// Punto rojo: solo prestaciones realizadas después del 17/12/2026 con evolución vacía
+// Rol del usuario actual (admin puede editar descuentos)
+let esAdminFlag = false, rolCargado = false;
+async function cargarRolAdmin(){
+  if (rolCargado) return;
+  const { data: { session } } = await supabase.auth.getSession();
+  const { data } = await supabase.from("usuarios").select("rol").eq("id", session?.user?.id ?? "").maybeSingle();
+  esAdminFlag = data?.rol === "admin";
+  rolCargado = true;
+}
 
-  const filas = [];
-  for (const d of pendientes) {
-    let falta = d.saldo;
-    while (falta > 0.005 && libres.length) {
-      const L = libres[0];
-      const m = Math.min(falta, L.libre);
-      filas.push({ pago_id: L.pago_id, detalle_id: d.id, monto: Number(m.toFixed(2)) });
-      falta -= m;
-      L.libre -= m;
-      if (L.libre <= 0.005) libres.shift();
+// Editar descuento inline: 0 <= descuento <= precio. subtotal = precio - descuento
+function editarDescuento(id, el){
+  const d = detalles.find(x => String(x.id) === String(id));
+  if (!d) return;
+  const precio = Number(d.precio_unitario);
+  const td = el.parentElement;
+  td.innerHTML = `<input type="number" min="0" max="${precio}" step="0.01" value="${Number(d.descuento) || 0}"
+    style="width:90px;text-align:right;border:1px solid #1b8ccf;border-radius:6px;padding:3px 6px;font-size:13px">`;
+  const inp = td.querySelector("input");
+  inp.focus(); inp.select();
+  let cerrado = false;
+  const guardar = async () => {
+    if (cerrado) return;
+    cerrado = true;
+    const v = Math.round((Number(inp.value) || 0) * 100) / 100;
+    if (v < 0 || v > precio) { alert("El descuento debe estar entre 0 y " + soles(precio) + "."); return render(); }
+    if (Math.abs(v - (Number(d.descuento) || 0)) < 0.005) return render();
+    const { error } = await supabase.from("presupuesto_detalles")
+      .update({ descuento: v, subtotal: precio - v }).eq("id", id);
+    if (error) return mostrarError(error);
+    await recalcular(); await cargarAsignaciones(); render();
+  };
+  inp.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") inp.blur();
+    if (e.key === "Escape") { cerrado = true; render(); }
+  });
+  inp.addEventListener("blur", guardar);
+}
+
+// Celda de descuento por prestación (en blanco si es 0; admin puede editarla)
+function celdaDescuento(d){
+  if (Number(d.descuento) > 0.005)
+    return esAdminFlag ? `<span data-desc="${d.id}" title="Editar descuento" style="cursor:pointer;border-bottom:1px dashed #9ca3af">${soles(d.descuento)}</span>` : soles(d.descuento);
+  return esAdminFlag ? `<span data-desc="${d.id}" title="Editar descuento" style="cursor:pointer;display:inline-block;min-width:60px;height:1em"></span>` : "";
+}
+
+// Fila totalizadora: el descuento total se guarda en el presupuesto y no se reparte al registrarlo
+function filaTotales(lista){
+  const sum = (k) => lista.reduce((s, d) => s + Number(d[k] || 0), 0);
+  const pre = sum("precio_unitario"), sub = sum("subtotal");
+  const sumItems = sum("descuento");
+  const dPres = Number(pres.descuento || 0);
+  const dTot = sumItems + dPres;
+  const saldoT = lista.reduce((s, d) => s + (d.realizada ? Math.max(0, Number(d.subtotal) - (pagadoPor[d.id] || 0)) : 0), 0);
+  // Editable (admin) solo si ninguna prestación tiene descuento
+  const editable = esAdminFlag && sumItems < 0.005;
+  const valor = dTot > 0.005 ? soles(dTot) : "";
+  const contenido = editable
+    ? `<span data-tdesc="1" title="Editar descuento total" style="cursor:pointer;${dTot > 0.005 ? "border-bottom:1px dashed #9ca3af" : "display:inline-block;min-width:60px;height:1em"}">${valor}</span>`
+    : valor;
+  // Cuadro para distribuir el descuento del presupuesto entre prestaciones con saldo pendiente
+  const hayPendientes = lista.some(d => d.realizada && (Number(d.subtotal) - (pagadoPor[d.id] || 0)) > 0.005);
+  const marca = (dPres > 0.005 && esAdminFlag && hayPendientes)
+    ? ` <input type="checkbox" data-distribuir="1" title="Distribuir entre prestaciones con saldo pendiente" style="width:auto;height:auto;margin:0 0 0 6px;vertical-align:middle">`
+    : "";
+  return `<tr style="font-weight:700;border-top:2px solid #374151">
+    <td></td><td></td><td>Total</td>
+    <td class="r">${soles(pre)}</td>
+    <td class="r">${contenido}${marca}</td>
+    <td class="r">${soles(sub)}</td>
+    <td class="r">${saldoT > 0.005 ? soles(saldoT) : ""}</td>
+    <td></td></tr>`;
+}
+
+// Registra el descuento total en el presupuesto (no se reparte)
+function editarDescuentoTotal(el){
+  const subtotalTotal = detalles.reduce((s, d) => s + Number(d.subtotal), 0);
+  const td = el.parentElement;
+  td.innerHTML = `<input type="number" min="0" max="${subtotalTotal}" step="0.01" value="${Number(pres.descuento || 0)}"
+    style="width:90px;text-align:right;border:1px solid #1b8ccf;border-radius:6px;padding:3px 6px;font-size:13px">`;
+  const inp = td.querySelector("input");
+  inp.focus(); inp.select();
+  let cerrado = false;
+  const guardar = async () => {
+    if (cerrado) return;
+    cerrado = true;
+    const D = Math.round((Number(inp.value) || 0) * 100) / 100;
+    if (D < 0 || D > subtotalTotal + 0.005) {
+      alert("El descuento total debe estar entre 0 y " + soles(subtotalTotal) + ".");
+      return render();
     }
-  }
-  if (!filas.length) return false;
-  const { error } = await supabase.from("pago_asignaciones").insert(filas);
-  if (error) { mostrarError(error); return false; }
-  return true;
+    if (Math.abs(D - Number(pres.descuento || 0)) < 0.005) return render();
+    const { error } = await supabase.from("presupuestos").update({ descuento: D }).eq("id", pres.id);
+    if (error) return mostrarError(error);
+    pres.descuento = D;
+    invalidarCacheTrat();
+    await recalcular(); render();
+  };
+  inp.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") inp.blur();
+    if (e.key === "Escape") { cerrado = true; render(); }
+  });
+  inp.addEventListener("blur", guardar);
 }
+
+// Distribuye el descuento del presupuesto entre prestaciones con saldo pendiente:
+// primero las de mayor saldo, aplicando el mayor descuento posible a cada una
+async function distribuirDescuentoTotal(){
+  let rem = Math.round(Number(pres.descuento || 0) * 100) / 100;
+  if (rem <= 0.005) return render();
+  const pendientes = detalles
+    .filter(d => d.realizada)
+    .map(d => ({ d, saldo: Math.max(0, Number(d.subtotal) - (pagadoPor[d.id] || 0)) }))
+    .filter(x => x.saldo > 0.005)
+    .sort((a, b) => b.saldo - a.saldo);
+  const cambios = [];
+  for (const x of pendientes) {
+    if (rem <= 0.005) break;
+    const aplicar = Math.round(Math.min(rem, x.saldo) * 100) / 100;
+    if (aplicar <= 0) continue;
+    cambios.push({ d: x.d, aplicar });
+    rem = Math.round((rem - aplicar) * 100) / 100;
+  }
+  if (!cambios.length) { alert("No hay prestaciones con saldo pendiente para distribuir el descuento."); return render(); }
+  const resultados = await Promise.all(cambios.map(({ d, aplicar }) => {
+    const nuevoDesc = Math.round((Number(d.descuento || 0) + aplicar) * 100) / 100;
+    return supabase.from("presupuesto_detalles")
+      .update({ descuento: nuevoDesc, subtotal: Number(d.precio_unitario) - nuevoDesc })
+      .eq("id", d.id);
+  }));
+  const err = resultados.find(r => r.error);
+  if (err) return mostrarError(err.error);
+  // Lo que no alcanzó a distribuirse queda como descuento del presupuesto
+  const { error: e2 } = await supabase.from("presupuestos").update({ descuento: rem }).eq("id", pres.id);
+  if (e2) return mostrarError(e2);
+  pres.descuento = rem;
+  invalidarCacheTrat();
+  await recalcular(); await cargarAsignaciones(); render();
+}
+$("p_det").addEventListener("change", (e) => {
+  if (e.target.matches("[data-distribuir]")) distribuirDescuentoTotal();
+});
+
+let fechaRealMap = {};
+const puntoRojo = (id) => !!fechaRealMap[id] && fechaRealMap[id] > "2026-12-17";
 
 async function cargarDetalle(){
-  const [{ data: det }, { data: pg }, { data: us }] = await Promise.all([
+  await cargarRolAdmin();
+  const [{ data: det }, { data: pg }, { data: us }, { data: evs }] = await Promise.all([
     supabase.from("presupuesto_detalles").select("*").eq("presupuesto_id", pres.id),
     supabase.from("pagos").select("*").eq("presupuesto_id", pres.id).order("fecha_pago", { ascending: false }),
     pres.usuario_id ? supabase.from("usuarios").select("nombres, apellidos").eq("id2", pres.usuario_id).maybeSingle()
-                    : Promise.resolve({ data: null })
+                    : Promise.resolve({ data: null }),
+    supabase.from("evoluciones").select("id, detalle_id, evolucion").eq("presupuesto_id", pres.id)
   ]);
   detalles = det || [];
   pagos = pg || [];
+  evolMap = {};
+  (evs || []).forEach(e => { if (e.detalle_id) (evolMap[e.detalle_id] ??= []).push(e); });
+  conEvolucion = new Set((evs || []).filter(e => e.detalle_id && (e.evolucion || "").trim()).map(e => e.detalle_id));
+  // Fecha de realización (columna fecha_realizacion), en fecha local de Lima
+  fechaRealMap = {};
+  (det || []).forEach(d => {
+    if (d.realizada && d.fecha_realizacion)
+      fechaRealMap[d.id] = new Date(d.fecha_realizacion).toLocaleDateString("en-CA", { timeZone: "America/Lima" });
+  });
   await cargarAsignaciones();
-  if (await aplicarAbonoLibre()) await cargarAsignaciones();
+  await cargarSaldos();
   $("p_profesional").textContent = us ? `Dr(a). ${us.nombres} ${us.apellidos}` : "—";
-  render();
+  render(); pintarDeudaPaciente();
 }
 
 function render(){
+  $("p_pagos").hidden = !puede('verPagosRealizados');
   if (!pres) {
     $("p_numero").textContent = ""; $("p_total").textContent = soles(0);
     $("p_det").innerHTML = ""; $("p_pagos_t").innerHTML = ""; $("p_nPrest").textContent = "0"; $("p_sumaPrest").textContent = soles(0);
@@ -1057,29 +1457,39 @@ function render(){
   $("p_realizado").textContent = soles(realizado);
   $("p_abonado").textContent = soles(pagado);
   $("p_saldo").textContent = soles(total - pagado);
-  // Realizado mayor que abonado: deuda (rojo). Abonado mayor que realizado: abono libre (verde). Igual: no se muestra.
-  const dif = realizado - pagado;
-  $("p_deudaBox").hidden = dif === 0;
-  $("p_deudaBox").className = "deuda-p " + (dif > 0 ? "rojo-p" : "verde-p");
-  $("p_deudaTit").textContent = dif > 0 ? "Deuda" : "Abono libre";
-  $("p_deudaVal").textContent = soles(Math.abs(dif));
+  // Deuda: saldo pendiente de prestaciones realizadas. Si no hay deuda, saldo a favor del paciente.
+  const pendiente = detalles.filter(d => d.realizada).reduce((s,d) => s + Math.max(0, Number(d.subtotal) - (pagadoPor[d.id] || 0)), 0);
+  const conDeuda = pendiente > 0.005;
+  $("p_deudaBox").hidden = !conDeuda;
+  $("p_deudaBox").className = "deuda-p rojo-p";
+  $("p_deudaTit").textContent = "Deuda";
+  $("p_deudaVal").textContent = soles(pendiente);
+  $("p_favorBox").hidden = favorActual <= 0.005;
+  $("p_favorVal").textContent = soles(favorActual);
   $("p_estado").value = pres.estado ?? "pendiente";
   $("p_vence").textContent = pres.fecha_vencimiento ?? "—";
   $("p_obs").value = pres.observaciones ?? "";
   $("p_nPrest").textContent = detalles.length;
   $("p_sumaPrest").textContent = soles(realizado);
 
-  $("p_det").innerHTML = detalles.map(d => {
-    const saldo = Number(d.subtotal) - (pagadoPor[d.id] || 0);
+  // Pieza: solo el número; arcadas y sextantes con su nombre completo
+  const pz = (p) => { const m = String(p ?? "").match(/^\s*(\d+)/); return m ? fmtPieza(m[1]) : String(p ?? "").replace(/\s*\(.*\)\s*$/, "").trim(); };
+  // Prestaciones realizadas al final de la lista
+  const ordenados = [...detalles].sort((a, b) => Number(!!a.realizada) - Number(!!b.realizada));
+  $("p_det").innerHTML = ordenados.map(d => {
+    const saldo = Math.max(0, Number(d.subtotal) - (pagadoPor[d.id] || 0));
     const marcada = selSaldo.has(String(d.id));
     return `<tr style="${marcada ? "background:#e0f2fe" : ""}">
-      <td><span class="circ ${d.realizada ? "on" : ""}" data-real="${d.id}" data-val="${d.realizada ? 1 : 0}" title="Marcar como realizada"></span>${esc(d.descripcion)}</td>
-      <td><span class="pz">${esc(d.pieza) || "—"}</span></td>
-      <td class="r">${soles(d.descuento)}</td><td class="r">${soles(d.subtotal)}</td>
-      <td class="r">${d.realizada ? `<span class="saldo-btn ${marcada ? "sel" : ""}" data-saldo="${d.id}">${soles(saldo)}</span>` : ""}</td>
-      <td><button class="btn sm" data-del="${d.id}">✕</button></td></tr>`;
+      <td style="width:28px;white-space:nowrap"><span class="circ ${d.realizada ? "on" : ""}" data-real="${d.id}" data-val="${d.realizada ? 1 : 0}" title="Marcar como realizada"></span>${d.realizada && !conEvolucion.has(d.id) && puntoRojo(d.id) ? `<span data-ev="${d.id}" title="Sin evolución" style="color:#dc2626;font-size:20px;cursor:pointer;vertical-align:middle">●</span>` : ""}</td>
+      <td><span class="pz">${esc(pz(d.pieza)) || "—"}</span></td>
+      <td>${esc(d.descripcion)}</td>
+      <td class="r">${soles(d.precio_unitario)}</td>
+      <td class="r">${celdaDescuento(d)}</td>
+      <td class="r">${soles(d.subtotal)}</td>
+      <td class="r">${d.realizada && saldo > 0.005 ? `<span style="white-space:nowrap"><input type="checkbox" data-sel="${d.id}" ${marcada ? "checked" : ""} style="width:auto;height:auto"> <span class="saldo-btn" data-aplicar="${d.id}" title="Aplicar saldo a favor">${soles(saldo)}</span></span>` : ""}</td>
+      <td><button class="btn sm" data-del="${d.id}" ${d.realizada ? "disabled" : ""} title="${d.realizada ? "No se puede eliminar una prestación realizada" : "Eliminar prestación"}">✕</button></td></tr>`;
   }).join("")
-    || '<tr><td colspan="6" style="color:#6b7280">Sin prestaciones</td></tr>';
+    + (ordenados.length ? filaTotales(ordenados) : '<tr><td colspan="8" style="color:#6b7280">Sin prestaciones</td></tr>');
 
   const filtro = $("p_filtroPagos").value;
   const visibles = pagos
@@ -1088,7 +1498,7 @@ function render(){
   $("p_pagos_t").innerHTML = visibles.map(p => `<tr style="${p.estado === "anulado" ? "color:#9ca3af" : ""}">
       <td>${new Date(p.fecha_pago).toLocaleDateString("es-PE")}</td><td>${esc(p.metodo_pago)}</td>
       <td>${esc(p.referencia)}</td><td class="r">${soles(p.monto)}</td>
-      <td>${p.estado === "confirmado" ? `<button class="btn sm" data-anular="${p.id}">Anular</button>` : esc(p.estado)}</td></tr>`).join("")
+      <td>${esc(p.estado)}</td></tr>`).join("")
     || '<tr><td colspan="5" style="color:#6b7280">Sin pagos</td></tr>';
 }
 
@@ -1100,26 +1510,59 @@ async function recalcular(){
   const { error } = await supabase.from("presupuestos").update({ subtotal, total }).eq("id", pres.id);
   if (error) return mostrarError(error);
   pres.subtotal = subtotal; pres.total = total;
-  render();
+  invalidarCacheTrat();
+  render(); cargarDeudaPaciente();
 }
 
+// Suma de los saldos seleccionados -> campo Monto (el usuario puede modificarlo)
+function actualizarMonto(){
+  const t = detalles.filter(d => selSaldo.has(String(d.id)))
+    .reduce((s, d) => s + Math.max(0, Number(d.subtotal) - (pagadoPor[d.id] || 0)), 0);
+  $("p_monto").value = t > 0.005 ? t.toFixed(2) : "";
+}
+
+$("p_det").addEventListener("change", (e) => {
+  const c = e.target.closest("[data-sel]");
+  if (!c) return;
+  if (c.checked) selSaldo.add(c.dataset.sel); else selSaldo.delete(c.dataset.sel);
+  actualizarMonto();
+  render();
+});
+
 $("p_det").addEventListener("click", async (e) => {
+  const tdsc = e.target.closest("[data-tdesc]");
+  if (tdsc) return esAdminFlag && editarDescuentoTotal(tdsc);
+  const dsc = e.target.closest("[data-desc]");
+  if (dsc) return esAdminFlag && editarDescuento(dsc.dataset.desc, dsc);
+  const evBtn = e.target.closest("[data-ev]");
+  if (evBtn) return abrirEvolucion(Number(evBtn.dataset.ev));
   const chk = e.target.closest("[data-real]");
   if (chk) {
     const nuevo = chk.dataset.val !== "1";
+    if (!nuevo && !puede('desmarcarRealizada')) return;
+    if (nuevo && !puede('marcarRealizada')) return;
     if (!nuevo) selSaldo.delete(chk.dataset.real);
-    const { error } = await supabase.from("presupuesto_detalles").update({ realizada: nuevo }).eq("id", chk.dataset.real);
+    const { error } = nuevo
+      ? await supabase.from("presupuesto_detalles").update({ realizada: true, realizado_por: await usuarioActual() }).eq("id", chk.dataset.real)
+      : await supabase.rpc("desmarcar_realizada", { p_detalle: Number(chk.dataset.real), p_usuario: await usuarioActual() });
     if (error) return mostrarError(error);
-    return cargarDetalle();
+    const idDet = Number(chk.dataset.real);
+    const errEv = nuevo ? await crearEvolucionVacia(idDet) : await borrarEvolucionesEnBlanco(idDet);
+    if (errEv) return mostrarError(errEv);
+    invalidarCacheTrat();
+    await cargarDetalle();
+    if (nuevo) abrirEvolucion(idDet);
+    return;
   }
-  const sal = e.target.closest("[data-saldo]");
-  if (sal) {
-    const id = sal.dataset.saldo;
-    selSaldo.has(id) ? selSaldo.delete(id) : selSaldo.add(id);
-    return render();
+  const apl = e.target.closest("[data-aplicar]");
+  if (apl) {
+    if (!puede('asignarAbonoLibre')) return;
+    return abrirAplicarSaldo(apl.dataset.aplicar);
   }
   const b = e.target.closest("[data-del]"); if (!b) return;
-  if (!confirm("¿Eliminar esta prestación? Si tiene pagos asignados, esos montos volverán a ser abono libre.")) return;
+  const detEliminar = detalles.find(x => String(x.id) === String(b.dataset.del));
+  if (detEliminar && detEliminar.realizada) return alert("No se puede eliminar una prestación realizada.");
+  if (!confirm("¿Eliminar esta prestación? Si tiene pagos asignados, esos montos volverán al saldo a favor del paciente.")) return;
   selSaldo.delete(b.dataset.del);
   const { error } = await supabase.from("presupuesto_detalles").delete().eq("id", b.dataset.del);
   if (error) return mostrarError(error);
@@ -1129,31 +1572,52 @@ $("p_det").addEventListener("click", async (e) => {
 $("p_filtroPagos").onchange = () => render();
 
 // ---------- Pagos ----------
+let registrandoPago = false;
 $("p_fPago").addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (registrandoPago) return;            // evita registros duplicados por clics repetidos
+  registrandoPago = true;
+  const btn = e.target.querySelector("button");
+  const textoOriginal = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Registrando…";
+  try {
+    await registrarPago(e);
+  } catch (err) {
+    mostrarError(err);
+  } finally {
+    registrandoPago = false;
+    btn.disabled = false;
+    btn.textContent = textoOriginal;
+  }
+});
+
+async function registrarPago(e){
   if (!pres) return mostrar("Primero cree un presupuesto.");
   const monto = Number($("p_monto").value);
   if (!(monto > 0)) return mostrar("El monto debe ser mayor a 0.");
 
-  // Prestaciones seleccionadas (realizadas), de menor saldo a mayor saldo
-  const elegidas = detalles.filter(d => selSaldo.has(String(d.id)))
-    .map(d => ({ id: d.id, saldo: Number(d.subtotal) - (pagadoPor[d.id] || 0) }))
-    .filter(x => x.saldo > 0)
+  // Prestaciones a pagar: las seleccionadas o, si no hay selección, todas las realizadas con saldo pendiente
+  const pendientes = detalles.filter(d => d.realizada && (selSaldo.size === 0 || selSaldo.has(String(d.id))))
+    .map(d => ({ id: d.id, saldo: Math.max(0, Number(d.subtotal) - (pagadoPor[d.id] || 0)) }))
+    .filter(x => x.saldo > 0.005)
     .sort((x, y) => x.saldo - y.saldo);
 
-  // 1) Registrar el pago
+  // 1) Registrar el pago (requiere caja abierta)
+  let cajaId;
+  try { cajaId = await cajaAbiertaId(); } catch (err) { return mostrarError(err); }
   const { data: { session } } = await supabase.auth.getSession();
   const { data: pago, error: eP } = await supabase.from("pagos").insert({
     paciente_id: pacienteId, presupuesto_id: pres.id, monto,
     metodo_pago: $("p_metodo").value, referencia: $("p_ref").value || null,
-    estado: "confirmado", usuario_id: await usuarioActual()
+    estado: "confirmado", usuario_id: await usuarioActual(), caja_id: cajaId
   }).select("id").single();
   if (eP) return mostrarError(eP);
 
-  // 2) Repartir el monto entre las prestaciones seleccionadas; el sobrante queda como abono libre
+  // 2) Repartir el monto entre las prestaciones seleccionadas; el sobrante es saldo a favor del paciente
   let resto = monto;
   const filas = [];
-  for (const x of elegidas) {
+  for (const x of pendientes) {
     if (resto <= 0) break;
     const m = Math.min(x.saldo, resto);
     filas.push({ pago_id: pago.id, detalle_id: x.id, monto: Number(m.toFixed(2)) });
@@ -1163,22 +1627,123 @@ $("p_fPago").addEventListener("submit", async (e) => {
     const { error: eA } = await supabase.from("pago_asignaciones").insert(filas);
     if (eA) return mostrarError(eA);
   }
+  if (resto > 0.005) {
+    const { error: eG } = await supabase.from("pagos_saldo_paciente").insert({
+      paciente_id: pacienteId, tipo: "generacion", monto: Number(resto.toFixed(2)), pago_id: pago.id
+    });
+    if (eG) return mostrarError(new Error("El pago se registró, pero no se pudo guardar el saldo a favor: " + eG.message));
+  }
 
   e.target.reset();
   selSaldo.clear();
-  mostrar("Pago registrado." + (resto > 0 ? ` Sobrante ${soles(resto)} registrado como abono libre.` : ""), true);
+  invalidarCacheTrat();
+  mostrar("Pago registrado." + (resto > 0.005 ? ` Sobrante ${soles(resto)} queda como saldo a favor del paciente.` : ""), true);
   cargarDetalle();
+}
+
+// ---------- Aplicar saldo a favor a una prestación (manual, con confirmación) ----------
+let aplDet = null;
+const pendienteDe = (d) => Math.max(0, Number(d.subtotal) - (pagadoPor[d.id] || 0));
+function abrirAplicarSaldo(id){
+  const d = detalles.find(x => String(x.id) === String(id));
+  if (!d) return;
+  const pend = pendienteDe(d);
+  if (pend <= 0.005) return mostrar("Esta prestación no tiene saldo pendiente.");
+  if (favorActual <= 0.005) return mostrar("El paciente no tiene saldo a favor.");
+  aplDet = d.id;
+  $("apl_txt").innerHTML = `Prestación: <b>${esc(d.descripcion)}</b><br>` +
+    `Saldo pendiente de la prestación: <b>${soles(pend)}</b><br>` +
+    `Saldo a favor del paciente: <b>${soles(favorActual)}</b>`;
+  $("apl_monto").value = Math.min(pend, favorActual).toFixed(2);
+  $("apl_msg").textContent = "";
+  $("modalAplic").style.display = "flex";
+}
+$("apl_no").onclick = () => { $("modalAplic").style.display = "none"; };
+$("apl_si").onclick = async () => {
+  const monto = Math.round((Number($("apl_monto").value) || 0) * 100) / 100;
+  const d = detalles.find(x => String(x.id) === String(aplDet));
+  if (!d) return;
+  if (!(monto > 0)) return ($("apl_msg").textContent = "Ingrese un monto válido.");
+  if (monto > favorActual + 0.005) return ($("apl_msg").textContent = "El monto supera el saldo a favor del paciente.");
+  if (monto > pendienteDe(d) + 0.005) return ($("apl_msg").textContent = "El monto supera el saldo pendiente de la prestación.");
+  $("apl_si").disabled = true;
+  const { error } = await supabase.rpc("aplicar_saldo", {
+    p_detalle: d.id, p_monto: monto, p_usuario: await usuarioActual(), p_obs: null
+  });
+  $("apl_si").disabled = false;
+  if (error) return ($("apl_msg").textContent = "Error: " + error.message);
+  $("modalAplic").style.display = "none";
+  invalidarCacheTrat();
+  mostrar("Saldo a favor aplicado.", true);
+  cargarDetalle();
+};
+
+// Crea el registro de evolución al marcar realizada (aunque quede en blanco)
+async function crearEvolucionVacia(detalleId){
+  const { error } = await supabase.from("evoluciones").insert({
+    paciente_id: Number(pacienteId), presupuesto_id: pres?.id ?? null, detalle_id: detalleId,
+    usuario_id: await usuarioActual(),
+    fecha_evolucion: new Date().toLocaleDateString("en-CA", { timeZone: "America/Lima" }),
+    evolucion: ""
+  });
+  return error || null;
+}
+// Al desmarcar, borra solo los registros de evolución sin texto de esa prestación
+async function borrarEvolucionesEnBlanco(detalleId){
+  const { data, error } = await supabase.from("evoluciones").select("id, evolucion").eq("detalle_id", detalleId);
+  if (error) return error;
+  const ids = (data || []).filter(x => !(x.evolucion || "").trim()).map(x => x.id);
+  if (!ids.length) return null;
+  const { error: e2 } = await supabase.from("evoluciones").delete().in("id", ids);
+  return e2 || null;
+}
+
+// Círculo verde del encabezado: nueva evolución sin prestación asociada
+document.getElementById("iconosTabs").addEventListener("click", (e) => {
+  const b = e.target.closest(".ri");
+  if (b && b.title === "Evoluciones") abrirEvolucion(null);
+  if (b && b.title === "Rx y documentos") abrirVisorRx();
+  if (b && b.title === "Documentos clínicos") location.href = `documentos.html?paciente=${pid}`;
 });
 
-$("p_pagos_t").addEventListener("click", async (e) => {
-  const b = e.target.closest("[data-anular]");
-  if (!b || !confirm("¿Anular este pago?")) return;
-  // Se borran las asignaciones del pago: los saldos de las prestaciones vuelven a subir
-  await supabase.from("pago_asignaciones").delete().eq("pago_id", b.dataset.anular);
-  const { error } = await supabase.from("pagos").update({ estado: "anulado" }).eq("id", b.dataset.anular);
-  if (error) return mostrarError(error);
-  cargarDetalle();
-});
+// ---------- Nueva evolución al marcar realizada ----------
+let evDetalleId = null, _profsCargados = false;
+async function abrirEvolucion(detalleId){
+  evDetalleId = detalleId;
+  evRegistroId = ((evolMap[detalleId] || []).find(e => !(e.evolucion || "").trim()) || {}).id ?? null;
+  $("ev_pac").textContent = "Paciente " + $("nm").textContent;
+  $("ev_fecha").value = new Date().toLocaleDateString("en-CA", { timeZone: "America/Lima" });
+  $("ev_txt").value = "";
+  $("ev_msg").textContent = "";
+  if (!_profsCargados) {
+    const { data } = await supabase.from("usuarios").select("id2, nombres, apellidos").order("apellidos");
+    $("ev_prof").innerHTML = (data || []).map(u => `<option value="${u.id2}">${esc(u.nombres)} ${esc(u.apellidos)}</option>`).join("");
+    _profsCargados = true;
+  }
+  const uId = await usuarioActual();
+  if (uId) $("ev_prof").value = String(uId);
+  $("ev_prof").disabled = esDoctor();
+  $("modalEvol").classList.add("abierto");
+  $("ev_txt").focus();
+}
+const cerrarEvolucion = () => { $("modalEvol").classList.remove("abierto"); evDetalleId = null; evRegistroId = null; };
+$("ev_cerrar").onclick = cerrarEvolucion;
+$("ev_cancelar").onclick = cerrarEvolucion;
+$("ev_guardar").onclick = async () => {
+  const txt = $("ev_txt").value.trim();
+  const uId = Number($("ev_prof").value) || await usuarioActual();
+  const fecha = $("ev_fecha").value || new Date().toLocaleDateString("en-CA", { timeZone: "America/Lima" });
+  $("ev_guardar").disabled = true;
+  const res = evRegistroId
+    ? await supabase.from("evoluciones").update({ evolucion: txt, usuario_id: uId, fecha_evolucion: fecha }).eq("id", evRegistroId)
+    : await supabase.from("evoluciones").insert({ paciente_id: Number(pacienteId), presupuesto_id: pres?.id ?? null,
+        detalle_id: evDetalleId, usuario_id: uId, fecha_evolucion: fecha, evolucion: txt });
+  $("ev_guardar").disabled = false;
+  if (res.error) return ($("ev_msg").textContent = "Error: " + res.error.message);
+  cerrarEvolucion();
+  await cargarDetalle();
+  mostrar("Evolución guardada.", true);
+};
 
 // ---------- Estado, comentario y nuevo presupuesto ----------
 $("p_guardarObs").onclick = async () => {
@@ -1192,6 +1757,194 @@ $("p_guardarObs").onclick = async () => {
 
 window.__pres = (id) => { PRES_ID = id; return iniciar(); };
 
+// ---------- Rx y documentos: carga al bucket "imagenes" y registro en imagenes_paciente ----------
+const RX_BUCKET = "imagenes";
+const RX_EXT = ["jpg", "jpeg", "png", "webp", "pdf", "doc", "docx"];
+const RX_MAX = 20 * 1024 * 1024; // 20 MB
+let nImg = 0;
+
+const extDe = (nombre) => nombre.includes(".") ? nombre.split(".").pop().toLowerCase() : "";
+const fmtTam = (b) => b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
+
+// Motivo por el que un archivo no se puede subir (null = válido)
+function motivoRechazo(f) {
+  if (!RX_EXT.includes(extDe(f.name))) return "formato no permitido";
+  if (f.size === 0) return "archivo vacío";
+  if (f.size > RX_MAX) return "supera 20 MB";
+  return null;
+}
+
+async function contarImagenes() {
+  const { count } = await supabase.from("imagenes_paciente")
+    .select("id", { count: "exact", head: true })
+    .eq("paciente_id", pacienteId).eq("estado", "activo").is("fecha_eliminacion", null);
+  nImg = count || 0;
+  renderBarra();
+}
+
+function abrirFormularioRx() {
+  $("rx_pac").textContent = $("nm").textContent;
+  $("rx_files").value = "";
+  $("rx_coment").value = "";
+  $("rx_lista").innerHTML = "";
+  $("rx_msg").textContent = "";
+  $("modalRx").classList.add("abierto");
+}
+
+function cerrarRx() { $("modalRx").classList.remove("abierto"); }
+
+// Vista previa de los archivos elegidos, marcando los que no se pueden subir
+$("rx_files").addEventListener("change", () => {
+  $("rx_lista").innerHTML = [...$("rx_files").files].map(f => {
+    const motivo = motivoRechazo(f);
+    return `<div style="${motivo ? "color:#b91c1c" : ""}">${esc(f.name)} · ${fmtTam(f.size)}${motivo ? " — " + motivo : ""}</div>`;
+  }).join("");
+});
+
+// Crea el registro con estado "pendiente", sube el archivo y luego lo marca "activo".
+// Todos los archivos van en la raíz del bucket como <id>.<extensión>, sin carpeta por paciente.
+async function subirUno(f, tipo, comentario) {
+  const ext = extDe(f.name);
+  const { data: fila, error: eIns } = await supabase.from("imagenes_paciente").insert({
+    paciente_id: Number(pacienteId), tipo_archivo: tipo, extension: ext, tamano_bytes: f.size,
+    comentario, estado: "pendiente", subido_por: await usuarioActual(),
+    proveedor_almacenamiento: "SUPABASE", bucket: RX_BUCKET
+  }).select("id").single();
+  if (eIns) throw eIns;
+
+  const { error: eUp } = await supabase.storage.from(RX_BUCKET)
+    .upload(`${fila.id}.${ext}`, f, { contentType: f.type || undefined, upsert: false });
+  if (eUp) {
+    await supabase.from("imagenes_paciente").delete().eq("id", fila.id);
+    throw eUp;
+  }
+  const { error: eAct } = await supabase.from("imagenes_paciente")
+    .update({ estado: "activo" }).eq("id", fila.id);
+  if (eAct) throw eAct;
+}
+
+async function subirArchivos() {
+  const msg = $("rx_msg"), btn = $("rx_subir");
+  msg.style.color = "#c00"; msg.textContent = "";
+  const files = [...$("rx_files").files];
+  if (!files.length) { msg.textContent = "Seleccione al menos un archivo."; return; }
+  if (files.some(f => motivoRechazo(f))) { msg.textContent = "Revise los archivos marcados en rojo."; return; }
+
+  btn.disabled = true;
+  const tipo = $("rx_tipo").value;
+  const comentario = $("rx_coment").value.trim() || null;
+  let ok = 0; const fallos = [];
+  for (const [i, f] of files.entries()) {
+    msg.textContent = `Subiendo ${i + 1} de ${files.length}: ${f.name}…`;
+    try { await subirUno(f, tipo, comentario); ok++; }
+    catch (e) { fallos.push(`${f.name} (${e.message ?? e})`); }
+  }
+  btn.disabled = false;
+
+  if (ok) { nImg += ok; renderBarra(); }
+  if (fallos.length) {
+    msg.textContent = `Subidos: ${ok}. No se pudieron subir: ${fallos.join("; ")}`;
+  } else {
+    msg.style.color = "#065f46";
+    msg.textContent = `✔ ${ok} archivo(s) cargado(s).`;
+    $("rx_files").value = ""; $("rx_lista").innerHTML = ""; $("rx_coment").value = "";
+  }
+}
+
+$("rx_cerrar").onclick = cerrarRx;
+$("rx_cancelar").onclick = () => { cerrarRx(); abrirVisorRx(); };
+$("rx_subir").onclick = subirArchivos;
+
+// ---------- Visor de Rx y documentos ----------
+const fmtFechaRx = (f) => f ? new Date(f).toLocaleDateString("es-PE", { timeZone: "America/Lima", day: "2-digit", month: "short", year: "numeric" }) : "";
+const rutaRx = (x) => `${x.id}.${x.extension}`;
+// Dominio público del bucket R2 "vaprehlink", carpeta imagenes (reemplazar por el dominio real)
+const IMAGENES_R2_PUBLICO = "https://pub-37f8a39c117247e19e0660b60e1259a9.r2.dev/imagenes";
+let esAdminRx = false;
+
+async function abrirVisorRx() {
+  $("rxVerPac").textContent = $("nm").textContent;
+  $("rxVerCount").textContent = `· ${nImg}`;
+  $("modalRxVer").classList.add("abierto");
+  await cargarGaleriaRx();
+}
+
+const urlR2 = (x) => `${IMAGENES_R2_PUBLICO}/${x.id}.${x.extension}`;
+
+async function cargarGaleriaRx() {
+  const { data: { session } } = await supabase.auth.getSession();
+  const { data: yo } = await supabase.from("usuarios").select("rol").eq("id", session?.user?.id ?? "").maybeSingle();
+  esAdminRx = yo?.rol === "admin";
+
+  const { data, error } = await supabase.from("imagenes_paciente")
+    .select("id, tipo_archivo, extension, fecha_creacion, proveedor_almacenamiento")
+    .eq("paciente_id", Number(pacienteId)).eq("estado", "activo").is("fecha_eliminacion", null)
+    .order("fecha_creacion", { ascending: false });
+  if (error) { $("rxVerLista").innerHTML = `<div class="errp">${esc(error.message)}</div>`; return; }
+  // Limpia espacios y saltos de línea de los datos registrados a mano (p. ej. "jpeg\n")
+  const lista = (data || []).map(x => ({
+    ...x,
+    extension: (x.extension || "").trim().toLowerCase(),
+    tipo_archivo: (x.tipo_archivo || "").trim()
+  }));
+
+  // Supabase Storage: URLs firmadas en lote
+  const deSupabase = lista.filter(x => x.proveedor_almacenamiento !== "R2" && ["jpg", "jpeg", "png", "webp", "pdf"].includes(x.extension));
+  const urls = {};
+  if (deSupabase.length) {
+    const { data: firmadas } = await supabase.storage.from(RX_BUCKET).createSignedUrls(deSupabase.map(rutaRx), 3600);
+    (firmadas || []).forEach(f => { if (f.signedUrl) urls[f.path] = f.signedUrl; });
+  }
+  // R2 (bucket público): la URL se construye directamente
+  const urlsR2 = {};
+  lista.filter(x => x.proveedor_almacenamiento === "R2" && ["jpg", "jpeg", "png", "webp", "pdf"].includes(x.extension))
+    .forEach(x => { urlsR2[x.id] = urlR2(x); });
+
+  $("rxVerCount").textContent = `· ${lista.length}`;
+  $("rxVerLista").innerHTML = lista.length
+    ? `<div class="rx-grid">${lista.map(x => {
+        const ruta = rutaRx(x);
+        const url = x.proveedor_almacenamiento === "R2" ? urlsR2[x.id] : urls[ruta];
+        const miniatura = !url
+          ? `<div class="rx-doc">${esc((x.extension || "").toUpperCase())}</div>`
+          : x.extension === "pdf"
+            ? `<iframe class="rx-pdf" src="${url}#page=1&toolbar=0&navpanes=0&scrollbar=0&view=FitH" loading="lazy" tabindex="-1" title="Vista previa"></iframe>`
+            : `<img src="${url}" alt="" loading="lazy">`;
+        return `<div class="rx-wrap">
+          ${esAdminRx ? `<button class="rx-x" data-del="${x.id}" title="Eliminar">✕</button>` : ""}
+          <div class="rx-thumb" data-id="${x.id}" data-ruta="${esc(ruta)}" data-prov="${esc(x.proveedor_almacenamiento || "SUPABASE")}" data-ext="${esc(x.extension)}" title="Abrir">${miniatura}</div>
+          <div class="rx-meta">${fmtFechaRx(x.fecha_creacion)} · ${esc(x.tipo_archivo)}</div>
+        </div>`;
+      }).join("")}</div>`
+    : `<div class="gris">Sin archivos cargados.</div>`;
+}
+
+async function eliminarRx(id) {
+  if (!confirm("¿Eliminar esta imagen? El archivo se conserva; solo se marca como eliminada.")) return;
+  const { error } = await supabase.rpc("imagen_eliminar", { p_id: id });
+  if (error) return alert(error.message);
+  await contarImagenes();
+  await cargarGaleriaRx();
+}
+
+$("rxVerLista").addEventListener("click", async (e) => {
+  const x = e.target.closest("[data-del]");
+  if (x) return eliminarRx(Number(x.dataset.del));
+  const t = e.target.closest("[data-ruta]");
+  if (!t) return;
+  if (t.dataset.prov === "R2") {
+    window.open(`${IMAGENES_R2_PUBLICO}/${t.dataset.id}.${t.dataset.ext}`, "_blank");
+    return;
+  }
+  const { data } = await supabase.storage.from(RX_BUCKET).createSignedUrl(t.dataset.ruta, 3600);
+  if (data?.signedUrl) window.open(data.signedUrl, "_blank");
+});
+$("rxVerCerrar").onclick = () => $("modalRxVer").classList.remove("abierto");
+$("rxVerAgregar").onclick = () => { $("modalRxVer").classList.remove("abierto"); abrirFormularioRx(); };
+
+// Contador inicial de archivos del paciente
+if (pid) contarImagenes();
+
 }
 
 $("btnNuevoTrat").onclick = async () => {
@@ -1203,15 +1956,73 @@ $("btnNuevoTrat").onclick = async () => {
     fecha_vencimiento: vence, estado: "pendiente", subtotal: 0, descuento: 0, total: 0
   }).select("id").single();
   if (error) return mostrar("Error: " + error.message);
+  invalidarCacheTrat();
   verPresupuesto(data.id);   // abre el tratamiento recién creado
 };
 
+// Caja abierta del usuario actual (cajas.usuario_id = usuarios.id2)
+async function cajaAbiertaId(){
+  const uid2 = await usuarioActual();
+  const { data, error } = await supabase.from("cajas").select("id")
+    .eq("usuario_id", uid2).eq("estado", "abierta")
+    .order("fecha_apertura", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("No hay una caja abierta. Abra una caja antes de registrar pagos.");
+  return data.id;
+}
+
+// Saldos del paciente desde las vistas saldo_detalle y saldo_favor_paciente
+let saldoDetPac = {}, saldoPres = {}, favorActual = 0;
+async function cargarSaldos(){
+  const [{ data: sd }, { data: sf }] = await Promise.all([
+    supabase.from("saldo_detalle").select("detalle_id, presupuesto_id, saldo").eq("paciente_id", pid),
+    supabase.from("saldo_favor_paciente").select("saldo_favor").eq("paciente_id", pid).maybeSingle()
+  ]);
+  saldoDetPac = {}; saldoPres = {};
+  (sd || []).forEach(r => {
+    saldoDetPac[r.detalle_id] = Number(r.saldo);
+    saldoPres[r.presupuesto_id] = (saldoPres[r.presupuesto_id] || 0) + Number(r.saldo);
+  });
+  favorActual = Number(sf?.saldo_favor || 0);
+}
+// Deuda total del paciente = pendientes de prestaciones realizadas menos saldo a favor (sin bajar de cero)
+function pintarDeudaPaciente(){
+  const pendiente = Object.values(saldoDetPac).reduce((s, v) => s + v, 0);
+  $("p_deudaPac").textContent = soles(Math.max(0, pendiente - favorActual));
+}
+async function cargarDeudaPaciente(){
+  await cargarSaldos();
+  pintarDeudaPaciente();
+}
+
+// Botón "$ Recibir pago": abre el tratamiento con la deuda más reciente y lleva a la sección de pagos
+// Agendar: abre la agenda con el paciente actual preseleccionado
+$("linkAgenda").addEventListener("click", (e) => {
+  e.preventDefault();
+  const nombre = ($("nm")?.textContent || "").trim();
+  const id = new URLSearchParams(location.search).get("id") || pid;
+  location.href = "agenda.html" + (id ? `?pid=${encodeURIComponent(id)}&nombre=${encodeURIComponent(nombre)}` : "");
+});
+
+$("btnRecibirPago").onclick = async () => {
+  if (!pid) return alert("Guarde el paciente primero.");
+  await cargarSaldos();
+  const lista = (await supabase.from("presupuestos").select("id, created_at")
+    .eq("paciente_id", pid).order("created_at", { ascending: false })).data || [];
+  const deuda = lista.find(x => (saldoPres[x.id] || 0) > 0.005);   // la lista viene del más reciente al más antiguo
+  if (!deuda) return alert("Este paciente no tiene deudas pendientes.");
+  await verPresupuesto(deuda.id);
+  $("p_pagos").scrollIntoView({ behavior: "smooth", block: "start" });
+};
+
+
 // ---------- Inicio ----------
-cargarPaciente().then(() => {
+Promise.all([usuarioActual(), cargarPaciente()]).then(() => {
   const t = new URLSearchParams(location.search).get("tab");   // ej: pacientes.html?id=...&tab=trat
   const pr = new URLSearchParams(location.search).get("presupuesto");
   if (pr) verPresupuesto(pr);
   else if (t === "trat" || t === "pagos") verVista(t);
+  else verVista("datos");
 });
 </script>
 </body>

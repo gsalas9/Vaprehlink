@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inventario</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;color:#1f2937;background:#f5f7fa}
+.wrap{padding:16px 20px;max-width:1100px;margin:0 auto}
+.tabs{display:flex;gap:4px;border-bottom:1px solid #e5e7eb;margin-bottom:14px;flex-wrap:wrap}
+.tab{background:none;border:none;padding:10px 14px;cursor:pointer;color:#6b7280;border-bottom:2px solid transparent;font:inherit}
+.tab.on{color:#1b8ccf;border-bottom-color:#1b8ccf;font-weight:600}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:16px}
+.card.tabla{padding:0;overflow:auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #eef0f3;vertical-align:middle}
+th{font-size:12px;color:#6b7280;font-weight:600;background:#fafbfc}
+.r{text-align:right}
+.inp{height:36px;border:1px solid #d1d5db;border-radius:6px;padding:0 10px;font:inherit;background:#fff;width:100%}
+.btn{height:36px;padding:0 16px;border:1px solid #d1d5db;background:#fff;border-radius:6px;cursor:pointer;font:inherit}
+.btn.azul{background:#1b8ccf;border-color:#1b8ccf;color:#fff;font-weight:600}
+.segs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.seg{flex:1;min-width:130px;height:44px;border:2px solid #d1d5db;background:#fff;border-radius:8px;cursor:pointer;font:inherit;font-weight:600;color:#4b5563}
+.seg.on{border-color:#1b8ccf;background:#e8f4fd;color:#1b8ccf}
+.seg small{display:block;font-weight:400;font-size:11px;color:#9ca3af}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px}
+.grid .full{grid-column:1/-1}
+.grid .dos{grid-column:span 2}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#4b5563}
+.buscar{position:relative}
+.res{position:absolute;top:100%;left:0;right:0;z-index:20;background:#fff;border:1px solid #d1d5db;border-radius:6px;box-shadow:0 6px 16px rgba(0,0,0,.12);max-height:260px;overflow:auto;display:none}
+.res div{padding:8px 10px;cursor:pointer;border-bottom:1px solid #f3f4f6}
+.res div:hover,.res div.act{background:#eef4ff}
+.sel{margin-top:6px;font-size:13px;color:#065f46;font-weight:600}
+.gris{color:#6b7280;font-size:12px}
+.badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:600}
+.b-ingreso{background:#dcfce7;color:#166534}.b-salida{background:#fee2e2;color:#991b1b}
+.b-prestamo{background:#fef9c3;color:#854d0e}.b-devolucion{background:#dbeafe;color:#1e40af}
+.vence-pronto{color:#b91c1c;font-weight:600}
+.msg{margin-top:10px;font-size:13px;color:#065f46;font-weight:600;min-height:18px}
+.oculto{display:none!important}
+.modo{display:flex;gap:4px}
+.modo button{height:36px;padding:0 12px;border:1px solid #d1d5db;background:#fff;border-radius:6px;cursor:pointer;font:inherit}
+.modo button.on{background:#1b8ccf;color:#fff;border-color:#1b8ccf}
+.bloque{display:flex;flex-direction:column;gap:12px;margin-top:14px}
+.sec{font-size:12px;font-weight:700;color:#1b8ccf;text-transform:uppercase;letter-spacing:.4px}
+@media (max-width:760px){.grid{grid-template-columns:1fr 1fr}.grid .dos{grid-column:1/-1}}
+@media (max-width:480px){.grid{grid-template-columns:1fr}}
+.b-pendiente{background:#fee2e2;color:#991b1b}.b-parcial{background:#fef9c3;color:#854d0e}
+.b-atendida{background:#dcfce7;color:#166534}.b-archivada{background:#e5e7eb;color:#374151}
+.on-row{background:#eef4ff}
+/* Ingreso: más compacto para que no aparezca barra lateral */
+#ingWrap .grid{gap:8px 10px}
+#ingWrap .card{padding:12px}
+#ingWrap .sec{margin-bottom:6px!important}
+#ingWrap .card > div[style*="margin-bottom:10px"]{margin-bottom:6px!important}
+.ing-tabla{font-size:12px}
+.ing-tabla th,.ing-tabla td{padding:4px 5px}
+.ing-tabla th{font-size:11px}
+.ing-tabla .inp{height:28px;font-size:12px;padding:0 6px}
+.ing-tabla select[data-f='ubic']{width:130px}
+.ing-tabla .gris{font-size:11px}
+.ing-tabla .quitar{height:24px;width:24px;padding:0;line-height:1;font-size:12px;color:#b91c1c;border-color:#fca5a5}
+th.ord{cursor:pointer;user-select:none;white-space:nowrap}
+th.ord:hover{color:#1b8ccf}
+th.ord .flecha{font-size:10px;color:#1b8ccf}
+</style>
+</head>
+<body>
+<script type="module" src="./js/header.js"></script>
+
+<div class="card oculto" id="sinAcceso" style="margin:20px">No tiene acceso al módulo de inventario. Solo los usuarios con rol administrador o asistente pueden usarlo.</div>
+<div class="wrap">
+  <div class="tabs">
+    <button class="tab on" data-tab="reg">Registrar</button>
+    <button class="tab" data-tab="oc">Orden de compra</button>
+    <button class="tab" data-tab="stock">Stock</button>
+    <button class="tab" data-tab="prod">Productos</button>
+    <button class="tab" data-tab="ubic">Ubicaciones</button>
+    <button class="tab" data-tab="mov">Movimientos</button>
+  </div>
+
+  <!-- REGISTRAR -->
+  <section id="s-reg">
+    <div class="segs">
+      <button class="seg on" data-tipo="ingreso">Ingreso<small>1</small></button>
+      <button class="seg" data-tipo="salida">Salida<small>2</small></button>
+      <button class="seg" data-tipo="prestamo">Préstamo<small>3</small></button>
+      <button class="seg" data-tipo="devolucion">Devolución<small>4</small></button>
+    </div>
+
+    <!-- INGRESO POR FACTURA: encabezado + productos -->
+    <div id="ingWrap">
+      <div class="card" style="margin-bottom:12px">
+        <div class="sec" style="margin-bottom:10px">0. Atender orden de compra (opcional)</div>
+        <div class="buscar">
+          <label>Buscar orden pendiente
+            <input class="inp" id="ocIngBuscar" placeholder="Número de orden, observación o fecha; elija con Enter">
+          </label>
+          <div class="res" id="ocIngRes"></div>
+        </div>
+        <div class="sel" id="ocIngSel"></div>
+      </div>
+      <div class="card" style="margin-bottom:12px">
+        <div class="sec" style="margin-bottom:10px">1. Datos de la factura</div>
+        <div class="grid">
+          <label class="dos">Proveedor *<select class="inp" id="fProv"></select></label>
+          <label>Nro. factura *<input class="inp" id="fNro"></label>
+          <label>Fecha de factura *<input class="inp" id="fFecha" type="date"></label>
+          <label>Días de crédito<input class="inp" id="fDias" type="number" min="0" step="1" value="0"></label>
+          <label>Motivo de ingreso<select class="inp" id="fMotivo"><option>Compra</option><option>Donación</option><option>Reposición</option><option>Otro</option></select></label>
+        </div>
+      </div>
+      <div class="card">
+        <div class="sec" style="margin-bottom:10px">2. Productos de la factura</div>
+        <div style="overflow-x:auto">
+          <table class="ing-tabla">
+            <thead><tr><th>Producto</th><th>Ubicación destino</th><th>Cantidad / series</th><th>Costo total (S/.)</th><th class="r">Costo unit.</th><th>Lote</th><th>Vencimiento</th><th></th></tr></thead>
+            <tbody id="ingFilas"></tbody>
+          </table>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;flex-wrap:wrap;gap:10px">
+          <button class="btn" type="button" id="addFila">+ Agregar producto</button>
+          <div><span class="gris">Total factura:</span> <b id="totalIng">S/.0.00</b></div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn azul" type="button" id="guardarIng">Registrar factura</button></div>
+        <div class="msg" id="msgIng"></div>
+      </div>
+    </div>
+
+    <!-- DEVOLUCIONES: préstamos pendientes -->
+    <div class="card oculto" id="devWrap">
+      <div class="sec" style="margin-bottom:10px">Préstamos pendientes de devolución</div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th style="width:40px"><input type="checkbox" id="devTodos" title="Seleccionar todos"></th><th>Producto</th><th>Lote / serie</th><th class="r">Pendiente</th><th>Solicitante</th><th>Fecha del préstamo</th></tr></thead>
+          <tbody id="tbDev"></tbody>
+        </table>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:10px;flex-wrap:wrap">
+        <span class="gris" id="devCount">0 seleccionado(s)</span>
+        <input class="inp" id="devObs" placeholder="Observaciones (opcional)" style="max-width:320px">
+        <button class="btn azul" type="button" id="devRegistrar">Registrar devolución</button>
+      </div>
+      <div class="msg" id="devMsg"></div>
+    </div>
+
+    <form class="card oculto" id="form" autocomplete="off">
+      <div class="grid">
+        <!-- Producto (ingreso y salida) -->
+        <div class="buscar full g-prod">
+          <label>Producto
+            <input class="inp" id="prodBuscar" placeholder="Escriba nombre o código y elija con Enter">
+          </label>
+          <div class="res" id="prodRes"></div>
+          <div class="sel" id="prodSel"></div>
+        </div>
+
+        <!-- Equipo por número de serie (préstamo y devolución, y ingreso de equipos) -->
+        <div class="buscar full g-eq oculto">
+          <label>Equipo (número de serie)
+            <input class="inp" id="eqBuscar" placeholder="Escriba el número de serie y elija con Enter">
+          </label>
+          <div class="res" id="eqRes"></div>
+          <div class="sel" id="eqSel"></div>
+        </div>
+
+        <!-- Ingreso de consumible -->
+        <div class="g-consumible full oculto" style="display:contents">
+          <label class="full">Cantidad a ingresar
+            <div class="modo">
+              <button type="button" class="on" data-modo="pres">Por presentación</button>
+              <button type="button" data-modo="unid">Por unidades</button>
+            </div>
+          </label>
+          <label><span id="lblCant">Presentaciones (cajas)</span><input class="inp" id="cant" type="number" min="0.01" step="0.01"></label>
+          <label>Costo total (S/.) *<input class="inp" id="costo" type="number" min="0" step="0.01"></label>
+          <label>Lote<input class="inp" id="lote" placeholder="Opcional"></label>
+          <label>Fecha de vencimiento<input class="inp" id="venc" type="date"></label>
+          <label>Nro. factura *<input class="inp" id="factura"></label>
+          <div class="gris full" id="unitCons"></div>
+        </div>
+
+        <!-- Ingreso de equipos (uno por línea) -->
+        <div class="g-series full oculto" style="display:contents">
+          <label class="full">Números de serie (uno por línea)
+            <textarea class="inp" id="series" rows="3" style="height:auto"></textarea>
+          </label>
+          <label>Costo total (S/.) *<input class="inp" id="costoUnit" type="number" min="0" step="0.01"></label>
+          <label>Nro. factura *<input class="inp" id="factura2"></label>
+          <div class="gris full" id="totalEq"></div>
+        </div>
+
+        <!-- Lote con existencias (préstamo de consumibles) -->
+        <label class="g-lote oculto">Lote con existencias
+          <select class="inp" id="loteSel"></select>
+        </label>
+        <!-- Ubicación destino (ingreso) -->
+        <label class="dos g-dest">Ubicación destino
+          <select class="inp" id="ubicDest"></select>
+        </label>
+
+        <!-- Solicitante / recibe (salida, préstamo, ingreso) -->
+        <label class="g-solic">Solicitante / recibe
+          <select class="inp" id="solic"><option value="">— Seleccionar usuario —</option></select>
+        </label>
+        <label class="g-prov">Proveedor
+          <select class="inp" id="prov"><option value="">—</option></select>
+        </label>
+        <label class="full">Observaciones
+          <input class="inp" id="obs">
+        </label>
+      </div>
+      <div style="display:flex;justify-content:flex-end;margin-top:14px">
+        <button class="btn azul" type="submit" id="guardar">Registrar</button>
+      </div>
+      <div class="msg" id="msgReg"></div>
+    </form>
+  </section>
+
+  <!-- ORDEN DE COMPRA -->
+  <section id="s-oc" class="oculto">
+    <div class="card" style="margin-bottom:12px">
+      <div class="grid">
+        <label class="dos">Buscar orden de compra
+          <input class="inp" id="ocBuscar" placeholder="Número, observación o fecha de creación">
+        </label>
+        <div style="display:flex;align-items:flex-end;justify-content:flex-end"><button class="btn" type="button" id="ocNueva">+ Nueva orden</button></div>
+      </div>
+      <div class="card tabla" style="margin-top:12px;max-height:240px;overflow:auto"><table>
+        <thead><tr><th>Orden</th><th>Fecha de creación</th><th>Estado</th><th>Observaciones</th><th class="r">Líneas atendidas</th></tr></thead>
+        <tbody id="tbOC"></tbody>
+      </table></div>
+    </div>
+
+    <div class="card" style="margin-bottom:12px">
+      <div class="grid">
+        <label class="dos">Filtrar productos
+          <input class="inp" id="ocProdBuscar" placeholder="Nombre, código o marca">
+        </label>
+        <label style="flex-direction:row;align-items:center;gap:8px;font-size:13px;color:#1f2937"><input type="checkbox" id="ocSoloPedidos"> Mostrar solo los productos que se están pidiendo</label>
+        <label class="dos">Observaciones de la orden
+          <input class="inp" id="ocObs">
+        </label>
+      </div>
+      <div class="card tabla" style="margin-top:12px"><table>
+        <thead><tr><th>Producto</th><th class="r">Stock acumulado</th><th>Vence más cercano</th><th class="r" style="width:160px">Cantidad requerida</th></tr></thead>
+        <tbody id="tbOCProd"></tbody>
+      </table></div>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div class="gris" id="ocEstado"></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn oculto" type="button" id="ocEliminar">Eliminar orden</button>
+        <button class="btn azul" type="button" id="ocGuardar">Guardar orden</button>
+      </div>
+    </div>
+    <div class="msg" id="ocMsg"></div>
+  </section>
+
+  <!-- STOCK -->
+  <section id="s-stock" class="oculto">
+    <div style="margin-bottom:10px"><input class="inp" id="stockBuscar" placeholder="Buscar producto o lote" style="max-width:380px"></div>
+    <div class="card tabla"><table>
+      <thead><tr><th>Producto</th><th>Lote</th><th>Vence</th><th class="r">Cantidad</th></tr></thead>
+      <tbody id="tbStock"></tbody>
+    </table></div>
+  </section>
+
+  <!-- PRODUCTOS -->
+  <section id="s-prod" class="oculto">
+    <div class="card" style="margin-bottom:12px">
+      <div class="sec" style="margin-bottom:10px">Nuevo producto</div>
+      <form id="formProd" class="grid">
+        <label>Código interno<input class="inp" name="codigo_interno" required></label>
+        <label class="dos">Nombre<input class="inp" name="nombre" required></label>
+        <label>Marca<input class="inp" name="marca"></label>
+        <label>Tipo
+          <select class="inp" name="tipo">
+            <option value="consumible">Consumible</option>
+            <option value="instrumental">Instrumental</option>
+            <option value="equipo">Equipo</option>
+          </select>
+        </label>
+        <label>Clasificación<input class="inp" name="clasificacion"></label>
+        <label>Unidad de medida
+          <select class="inp" name="unidad_medida">
+            <option>unidad</option><option>caja</option><option>frasco</option><option>ml</option>
+            <option>par</option><option>paquete</option><option>otro</option>
+          </select>
+        </label>
+        <label>Unidades por presentación<input class="inp" name="presentacion_en_unidades" type="number" min="1" value="1"></label>
+        <div style="grid-column:1/-1;display:flex;justify-content:flex-end"><button class="btn azul" type="submit">Guardar producto</button></div>
+      </form>
+      <div class="err gris" id="errProd" style="margin-top:6px"></div>
+    </div>
+    <div class="card tabla"><table>
+      <thead><tr><th>Código</th><th>Producto</th><th>Marca</th><th>Tipo</th><th>Unidad</th><th class="r">Por presentación</th></tr></thead>
+      <tbody id="tbProd"></tbody>
+    </table></div>
+
+    <div class="card" style="margin-top:12px">
+      <div class="sec" style="margin-bottom:10px">Nuevo proveedor</div>
+      <form id="formProv" class="grid">
+        <label class="dos">Nombre<input class="inp" name="nombre" required></label>
+        <label>RUC<input class="inp" name="ruc"></label>
+        <label>Contacto<input class="inp" name="contacto"></label>
+        <label>Teléfono<input class="inp" name="telefono"></label>
+        <div style="grid-column:1/-1;display:flex;justify-content:flex-end"><button class="btn azul" type="submit">Guardar proveedor</button></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- UBICACIONES -->
+  <section id="s-ubic" class="oculto">
+    <div class="card" style="margin-bottom:12px">
+      <form id="formUbic" class="grid">
+        <label class="dos">Nombre<input class="inp" name="nombre" required></label>
+        <label class="dos">Dentro de
+          <select class="inp" name="padre_id" id="ubicPadre"><option value="">(nivel 1)</option></select>
+        </label>
+        <div style="grid-column:1/-1;display:flex;justify-content:flex-end"><button class="btn azul" type="submit">Guardar ubicación</button></div>
+      </form>
+      <div class="err gris" id="errUbic" style="margin-top:6px"></div>
+    </div>
+    <div class="card tabla"><table>
+      <thead><tr><th>Ruta</th><th>Nivel</th></tr></thead>
+      <tbody id="tbUbic"></tbody>
+    </table></div>
+  </section>
+
+  <!-- MOVIMIENTOS -->
+  <section id="s-mov" class="oculto">
+    <div style="margin-bottom:10px"><input class="inp" id="movBuscar" placeholder="Filtrar por nombre de producto" style="max-width:380px"></div>
+    <div class="card tabla"><table>
+      <thead><tr>
+        <th class="ord" data-key="fecha">Fecha <span class="flecha"></span></th>
+        <th class="ord" data-key="tipo">Tipo <span class="flecha"></span></th>
+        <th class="ord" data-key="producto">Producto <span class="flecha"></span></th>
+        <th class="ord" data-key="serie">Lote / serie <span class="flecha"></span></th>
+        <th class="ord r" data-key="cant">Cantidad <span class="flecha"></span></th>
+        <th class="ord r" data-key="costo">Costo unit. <span class="flecha"></span></th>
+        <th class="ord" data-key="ubic">Ubicación <span class="flecha"></span></th>
+        <th class="ord" data-key="solic">Solicitante <span class="flecha"></span></th>
+      </tr></thead>
+      <tbody id="tbMov"></tbody>
+    </table></div>
+  </section>
+</div>
+
+<script type="module">
+import { supabase } from "./js/supabase.js";
+
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtFecha = (iso) => iso ? String(iso).slice(0, 10).split("-").reverse().join("/") : "";
+const fmtFechaHora = (ts) => ts ? new Date(ts).toLocaleString("es-PE", { timeZone: "America/Lima", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+const fmtPieza = (p) => { const m = String(p ?? "").match(/^\s*(\d{2})\b/); return m ? m[1][0] + "." + m[1][1] : p; };
+const money = (n) => n == null ? "" : "S/." + Number(n).toFixed(2);
+
+let tipo = "ingreso";
+let modo = "pres";
+let prod = null;     // producto elegido (ingreso / salida)
+let eq = null;       // equipo elegido (préstamo / devolución / ingreso de equipos)
+let usuarioId = null;
+let rolUsuario = null;
+let ocIngLista = [], ocLista = [], ocActual = null, ocCantidades = {}, stockProductos = {}, pendientes = [], lotesProd = [];
+let productos = [], equipos = [], ubicaciones = [], proveedores = [], usuarios = [];
+
+// ---------- Carga inicial ----------
+async function cargarCatalogos() {
+  const [p, u, pr, us] = await Promise.all([
+    supabase.from("productos").select("*").eq("activo", true).order("nombre"),
+    supabase.from("ubicaciones").select("*").eq("activo", true).order("nivel").order("nombre"),
+    supabase.from("proveedores").select("*").eq("activo", true).order("nombre"),
+    supabase.from("usuarios").select("id2, nombres, apellidos").order("apellidos")
+  ]);
+  productos = p.data || []; ubicaciones = u.data || []; proveedores = pr.data || []; usuarios = us.data || [];
+  const { data: { session } } = await supabase.auth.getSession();
+  const yo = usuarios.length ? (await supabase.from("usuarios").select("id2, rol").eq("id", session?.user?.id ?? "").maybeSingle()).data : null;
+  usuarioId = yo?.id2 ?? null;
+  rolUsuario = yo?.rol ?? null;
+  renderSelects();
+}
+
+// Ruta completa de una ubicación: "Clínica › Consultorio 1 › Cajón 2"
+function ruta(id) {
+  const partes = [];
+  let u = ubicaciones.find(x => x.id === id);
+  while (u) { partes.unshift(u.nombre); u = ubicaciones.find(x => x.id === u.padre_id); }
+  return partes.join(" › ");
+}
+
+// Nombre completo de un usuario registrado (se guarda como texto en el movimiento)
+const nombreUsuario = (id) => {
+  const u = usuarios.find(x => String(x.id2) === String(id));
+  return u ? `${u.apellidos} ${u.nombres}`.trim() : null;
+};
+
+function renderSelects() {
+  const opcUbic = ubicaciones.map(u => `<option value="${u.id}">${esc(ruta(u.id))}</option>`).join("");
+  $("ubicDest").innerHTML = `<option value="">— Elegir —</option>` + opcUbic;
+  $("ubicPadre").innerHTML = `<option value="">(nivel 1)</option>` + ubicaciones.map(u => `<option value="${u.id}">${esc(ruta(u.id))}</option>`).join("");
+  $("prov").innerHTML = `<option value="">—</option>` + proveedores.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join("");
+  const opcUs = usuarios.map(u => `<option value="${u.id2}">${esc(u.apellidos)} ${esc(u.nombres)}</option>`).join("");
+  $("solic").innerHTML = `<option value="">— Seleccionar usuario —</option>` + opcUs;
+  $("fProv").innerHTML = `<option value="">— Seleccionar proveedor —</option>` + proveedores.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join("");
+  refrescarUbicIng();
+}
+
+// ---------- Buscadores con Enter ----------
+// Texto sin tildes y en minúsculas, para comparar
+const norm = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+// Cada palabra escrita debe aparecer en alguno de los campos (en cualquier orden)
+const coincide = (q, campos) => {
+  const texto = norm(campos.join(" "));
+  return norm(q).trim().split(/\s+/).filter(Boolean).every(t => texto.includes(t));
+};
+
+function buscador(inputId, resId, obtenerLista, pintar, alElegir) {
+  const input = typeof inputId === "string" ? $(inputId) : inputId;
+  const res = typeof resId === "string" ? $(resId) : resId;
+  let items = [], activo = 0;
+  // Se ejecuta en cada tecla: la lista se actualiza sin tener que presionar nada
+  const abrir = () => {
+    items = obtenerLista(input.value).slice(0, 10);
+    activo = 0;
+    if (items.length) {
+      res.innerHTML = items.map((x, i) => `<div data-i="${i}" class="${i === 0 ? "act" : ""}">${pintar(x)}</div>`).join("");
+    } else {
+      res.innerHTML = input.value.trim() ? `<div class="gris">Sin coincidencias</div>` : "";
+    }
+    res.style.display = res.innerHTML ? "block" : "none";
+  };
+  const elegir = (i) => { if (items[i]) { alElegir(items[i]); if (!input.hasAttribute("data-keep")) input.value = ""; res.style.display = "none"; } };
+  input.addEventListener("input", abrir);
+  input.addEventListener("focus", abrir);
+  input.addEventListener("keydown", (e) => {
+    if (res.style.display !== "block") return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!items.length) return;
+      activo = (activo + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+      res.querySelectorAll("[data-i]").forEach((d, i) => d.classList.toggle("act", i === activo));
+      res.querySelector(".act")?.scrollIntoView({ block: "nearest" });
+    }
+    if (e.key === "Enter") { e.preventDefault(); elegir(activo); }
+    if (e.key === "Escape") res.style.display = "none";
+  });
+  res.addEventListener("mousedown", (e) => { const d = e.target.closest("[data-i]"); if (d) elegir(Number(d.dataset.i)); });
+  document.addEventListener("click", (e) => { if (!input.parentElement.contains(e.target)) res.style.display = "none"; });
+}
+
+buscador("prodBuscar", "prodRes",
+  (q) => productos.filter(p => coincide(q, [p.nombre, p.codigo_interno, p.marca])),
+  (p) => `${esc(p.nombre)} <span class="gris">· ${esc(p.codigo_interno)} · ${p.tipo}</span>`,
+  async (p) => { prod = p; eq = null; $("prodSel").textContent = "✔ " + p.nombre; await prellenarProducto(); mostrarCampos(); });
+
+buscador("eqBuscar", "eqRes",
+  (q) => equipos.filter(e => coincide(q, [e.numero_serie, e.nombre]) && (tipo !== "prestamo" || e.estado === "disponible")),
+  (e) => `${esc(e.numero_serie)} <span class="gris">· ${esc(e.nombre)} · ${e.estado}</span>`,
+  async (e) => { eq = e; prod = null; $("eqSel").textContent = "✔ " + e.numero_serie + " (" + e.nombre + ")"; await prellenarEquipo(); mostrarCampos(); });
+
+async function cargarEquipos() {
+  const { data } = await supabase.from("equipos").select("id, numero_serie, estado, ubicacion_actual_id, producto_id, productos(nombre)").order("numero_serie");
+  equipos = (data || []).map(e => ({ ...e, nombre: e.productos?.nombre ?? "" }));
+}
+
+// ---------- Prefill de ubicación ----------
+// Último movimiento con destino (o origen) del producto: esa es la última ubicación conocida
+async function ultimaUbicacionProducto(productoId) {
+  const { data } = await supabase.from("movimientos").select("ubicacion_destino_id, ubicacion_origen_id")
+    .eq("producto_id", productoId).order("fecha_movimiento", { ascending: false }).order("id", { ascending: false }).limit(5);
+  const m = (data || []).find(x => x.ubicacion_destino_id || x.ubicacion_origen_id);
+  return m ? (m.ubicacion_destino_id ?? m.ubicacion_origen_id) : null;
+}
+
+async function prellenarProducto() {
+  $("loteSel").innerHTML = "";
+  if (tipo === "prestamo" && prod.tipo === "consumible") await cargarLotesProducto(prod.id);
+}
+
+// Existencias por lote del producto (para elegir de qué lote se presta)
+async function cargarLotesProducto(id) {
+  const { data } = await supabase.from("stock_actual").select("lote_id, cantidad").eq("producto_id", id);
+  const filas = (data || []).filter(r => Number(r.cantidad) > 0);
+  const ids = filas.map(r => r.lote_id).filter(Boolean);
+  const { data: lotes } = ids.length ? await supabase.from("lotes").select("id, numero_lote, fecha_vencimiento").in("id", ids) : { data: [] };
+  const lm = Object.fromEntries((lotes || []).map(l => [l.id, l]));
+  lotesProd = filas.map(r => ({
+    lote_id: r.lote_id, cantidad: Number(r.cantidad),
+    venc: lm[r.lote_id]?.fecha_vencimiento ?? null, nombre: lm[r.lote_id]?.numero_lote ?? "(sin lote)"
+  })).sort((a, b) => (a.venc ?? "9999").localeCompare(b.venc ?? "9999"));
+  $("loteSel").innerHTML = lotesProd.length
+    ? lotesProd.map(f => `<option value="${f.lote_id ?? ""}">${esc(f.nombre)} · vence ${fmtFecha(f.venc) || "—"} · disponible ${f.cantidad}</option>`).join("")
+    : `<option value="">Sin existencias</option>`;
+}
+
+async function prellenarEquipo() { /* los préstamos no registran ubicación */ }
+
+// ---------- Mostrar solo los campos que corresponden ----------
+function mostrarCampos() {
+  const esIngreso = tipo === "ingreso";
+  const esDev = tipo === "devolucion";
+  $("form").classList.toggle("oculto", esIngreso || esDev);
+  $("ingWrap").classList.toggle("oculto", !esIngreso);
+  $("devWrap").classList.toggle("oculto", !esDev);
+  const esConsumible = prod?.tipo === "consumible";
+  const esEquipo = !!prod && !esConsumible;
+  const salida = tipo === "salida";
+  const prest = tipo === "prestamo";
+  // Préstamo y salida: se elige cualquier producto
+  document.querySelector(".g-prod").classList.toggle("oculto", !(salida || prest));
+  // Préstamo de instrumento o equipo: se elige el número de serie disponible
+  document.querySelector(".g-eq").classList.toggle("oculto", !(prest && esEquipo));
+  // Cantidad: salida y préstamo de consumibles
+  document.querySelector(".g-consumible").classList.toggle("oculto", !(salida || (prest && esConsumible)));
+  document.querySelector(".g-lote").classList.toggle("oculto", !(prest && esConsumible));
+  // Campos de ingreso que ya no aplican en este formulario
+  ["costo", "lote", "venc", "factura"].forEach(id => $(id).closest("label").classList.add("oculto"));
+  document.querySelector(".modo").closest("label").classList.add("oculto");
+  document.querySelector(".g-series").classList.add("oculto");
+  document.querySelector(".g-dest").classList.add("oculto");
+  document.querySelector(".g-prov").classList.add("oculto");
+  document.querySelector(".g-solic").classList.toggle("oculto", !(salida || prest));
+  $("lblCant").textContent = "Cantidad (unidades)";
+}
+
+// ---------- Tipo de movimiento ----------
+document.querySelectorAll(".seg").forEach(b => b.onclick = () => setTipo(b.dataset.tipo));
+function setTipo(t) {
+  tipo = t;
+  document.querySelectorAll(".seg").forEach(x => x.classList.toggle("on", x.dataset.tipo === t));
+  prod = null; eq = null; lotesProd = [];
+  $("prodSel").textContent = ""; $("eqSel").textContent = "";
+  mostrarCampos();
+  if (t === "devolucion") cargarPendientes();
+  else if (t === "ingreso") $("fNro").focus();
+  else $("prodBuscar").focus();
+}
+document.querySelectorAll(".modo button").forEach(b => b.onclick = () => {
+  modo = b.dataset.modo;
+  document.querySelectorAll(".modo button").forEach(x => x.classList.toggle("on", x === b));
+  mostrarCampos();
+});
+
+// Atajos de teclado: 1-4 cambian el tipo (cuando no se escribe en un campo)
+document.addEventListener("keydown", (e) => {
+  if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName ?? "")) return;
+  const map = { "1": "ingreso", "2": "salida", "3": "prestamo", "4": "devolucion" };
+  if (map[e.key]) setTipo(map[e.key]);
+});
+
+// ---------- Registrar ----------
+// Costo unitario = costo total ÷ cantidad en unidades (cantidad × presentación si se ingresó en presentaciones)
+const calcularCostoUnitario = (total, unidades) => unidades > 0 ? total / unidades : 0;
+
+$("form").onsubmit = async (e) => {
+  e.preventDefault();
+  const msg = $("msgReg");
+  msg.style.color = "#065f46";
+  const btn = $("guardar");
+  btn.disabled = true;
+  try {
+    const resp = usuarioId;
+    if (!resp) throw new Error("Tu usuario no está registrado en la tabla de usuarios");
+    const solic = nombreUsuario(Number($("solic").value)) || null;
+    const obs = $("obs").value.trim() || null;
+    const cant = Number($("cant").value);
+
+    if (tipo === "salida") {
+      if (!prod) throw new Error("Seleccione un producto");
+      if (prod.tipo !== "consumible") throw new Error("La salida por cantidad solo aplica a consumibles");
+      if (!(cant > 0)) throw new Error("Ingrese la cantidad");
+      const { data, error } = await supabase.rpc("inv_salida", {
+        p_producto: prod.id, p_cant: cant, p_solicitante: solic, p_responsable: resp, p_paciente: null, p_obs: obs
+      });
+      if (error) throw error;
+      msg.textContent = `✔ Salida registrada: ${cant} ${prod.unidad_medida} de ${prod.nombre} (${data} lote(s))`;
+    }
+
+    if (tipo === "prestamo") {
+      if (!eq && !prod) throw new Error("Seleccione el producto");
+      if (!solic) throw new Error("Indique quién recibe el préstamo");
+      if (eq) {
+        const { error } = await supabase.rpc("inv_prestar", {
+          p_producto: null, p_equipo: eq.id, p_lote: null, p_cant: null, p_recibe: solic, p_responsable: resp, p_obs: obs
+        });
+        if (error) throw error;
+        msg.textContent = `✔ Préstamo registrado: ${eq.numero_serie} a ${solic}`;
+        await cargarEquipos(); eq = null; $("eqSel").textContent = "";
+      } else {
+        if (prod.tipo !== "consumible") throw new Error("Seleccione el número de serie del equipo");
+        if (!(cant > 0)) throw new Error("Ingrese la cantidad");
+        const lote = Number($("loteSel").value) || null;
+        const { error } = await supabase.rpc("inv_prestar", {
+          p_producto: prod.id, p_equipo: null, p_lote: lote, p_cant: cant, p_recibe: solic, p_responsable: resp, p_obs: obs
+        });
+        if (error) throw error;
+        msg.textContent = `✔ Préstamo registrado: ${cant} ${prod.unidad_medida} de ${prod.nombre} a ${solic}`;
+        await cargarLotesProducto(prod.id);
+      }
+    }
+
+    // Para ir rápido: se limpian cantidad y observaciones; el producto queda elegido
+    $("cant").value = ""; $("obs").value = "";
+    $("prodBuscar").focus();
+    cargarMovimientos();
+  } catch (err) {
+    msg.style.color = "#b91c1c";
+    msg.textContent = err.message ?? String(err);
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+// ---------- Ingreso por factura (encabezado + productos) ----------
+const opcionesUbicIng = () => `<option value="">— Elegir —</option>` + ubicaciones.map(u => `<option value="${u.id}">${esc(ruta(u.id))}</option>`).join("");
+
+function refrescarUbicIng() {
+  document.querySelectorAll("#ingFilas [data-f='ubic']").forEach(s => { const v = s.value; s.innerHTML = opcionesUbicIng(); s.value = v; });
+}
+
+function totalIng() {
+  let s = 0;
+  document.querySelectorAll("#ingFilas [data-f='costo']").forEach(i => { if (i.value !== "") s += Number(i.value); });
+  $("totalIng").textContent = "S/." + s.toFixed(2);
+}
+
+// Unidades totales de la fila: consumible = cantidad (× presentación si se ingresó en presentaciones); equipo = nº de series × presentación
+function unidadesFila(tr) {
+  const p = tr.prod;
+  if (!p) return 0;
+  const campo = (f) => tr.querySelector(`[data-f='${f}']`);
+  const pres = Number(p.presentacion_en_unidades) || 1;
+  if (p.tipo === "consumible") {
+    const cant = Number(campo("cant").value) || 0;
+    return campo("modo").value === "pres" ? cant * pres : cant;
+  }
+  const n = campo("series").value.split(/[,\n]/).map(s => s.trim()).filter(Boolean).length;
+  return n * pres;
+}
+
+function actualizarFila(tr) {
+  const c = tr.querySelector("[data-f='costo']").value;
+  const u = unidadesFila(tr);
+  const unit = calcularCostoUnitario(Number(c), u);
+  tr.querySelector("[data-f='unit']").textContent = tr.prod && c !== "" && u > 0 ? "S/." + unit.toFixed(2) : "—";
+}
+
+// Una fila sin datos se ignora al registrar
+const filaVacia = (tr) => !tr.prod && ["prod", "cant", "costo", "series", "lote", "venc"]
+  .every(f => !tr.querySelector(`[data-f='${f}']`).value.trim());
+
+function nuevasFilas(n) { for (let i = 0; i < n; i++) agregarFila(); }
+
+async function elegirProdFila(tr, p) {
+  tr.prod = p;
+  const campo = (f) => tr.querySelector(`[data-f='${f}']`);
+  campo("prod").value = p.nombre;
+  const esEquipo = p.tipo !== "consumible";
+  campo("pinfo").textContent = `${p.codigo_interno} · ${p.tipo} · ${p.presentacion_en_unidades} por presentación`;
+  campo("cant").classList.toggle("oculto", esEquipo);
+  campo("modo").classList.toggle("oculto", esEquipo);
+  campo("series").classList.toggle("oculto", !esEquipo);
+  campo("lote").disabled = esEquipo; campo("venc").disabled = esEquipo;
+  if (esEquipo) { campo("lote").value = ""; campo("venc").value = ""; }
+  actualizarFila(tr); totalIng();
+  const u = await ultimaUbicacionProducto(p.id);
+  if (u) campo("ubic").value = String(u);
+}
+
+function agregarFila() {
+  const tr = document.createElement("tr");
+  tr.innerHTML = `
+    <td style="min-width:170px"><div class="buscar"><input class="inp" data-f="prod" data-keep placeholder="Nombre o código" autocomplete="off"><div class="res"></div></div><div class="gris" data-f="pinfo" style="margin-top:4px"></div></td>
+    <td><select class="inp" data-f="ubic">${opcionesUbicIng()}</select></td>
+    <td style="min-width:110px">
+      <input class="inp" data-f="cant" type="number" min="0.01" step="0.01" placeholder="Cantidad">
+      <select class="inp oculto" data-f="modo" style="margin-top:4px;height:28px;font-size:11px;padding:0 6px"><option value="pres">Presentación</option><option value="unid">Unidad</option></select>
+      <input class="inp oculto" data-f="series" placeholder="Series separadas por coma">
+    </td>
+    <td style="min-width:80px"><input class="inp" data-f="costo" type="number" min="0" step="0.01" placeholder="0.00"></td>
+    <td class="r" data-f="unit" style="white-space:nowrap">—</td>
+    <td style="min-width:90px"><input class="inp" data-f="lote" placeholder="Opcional"></td>
+    <td style="min-width:120px"><input class="inp" data-f="venc" type="date"></td>
+    <td><button type="button" class="btn quitar" data-f="del" title="Quitar esta fila">✕</button></td>`;
+  $("ingFilas").appendChild(tr);
+  buscador(tr.querySelector("[data-f='prod']"), tr.querySelector(".res"),
+    (q) => productos.filter(p => coincide(q, [p.nombre, p.codigo_interno, p.marca])),
+    (p) => `${esc(p.nombre)} <span class="gris">· ${esc(p.codigo_interno)} · ${p.tipo}</span>`,
+    (p) => elegirProdFila(tr, p));
+  tr.querySelector("[data-f='costo']").addEventListener("input", () => { actualizarFila(tr); totalIng(); });
+  ["cant", "series"].forEach(f => tr.querySelector(`[data-f='${f}']`).addEventListener("input", () => actualizarFila(tr)));
+  tr.querySelector("[data-f='modo']").addEventListener("change", () => actualizarFila(tr));
+  tr.querySelector("[data-f='del']").onclick = () => { tr.remove(); if (!$("ingFilas").children.length) nuevasFilas(5); totalIng(); };
+  return tr;
+}
+
+// Lee y valida una fila; lanza error con el número de fila si falta algo
+function leerFila(tr, n) {
+  const p = tr.prod;
+  const campo = (f) => tr.querySelector(`[data-f='${f}']`);
+  if (!p) throw new Error(`Fila ${n}: seleccione un producto`);
+  const ubic = Number(campo("ubic").value) || null;
+  if (!ubic) throw new Error(`Fila ${n} (${p.nombre}): seleccione la ubicación`);
+  if (campo("costo").value === "") throw new Error(`Fila ${n} (${p.nombre}): ingrese el costo total`);
+  const costo = Number(campo("costo").value);
+  if (p.tipo === "consumible") {
+    const cant = Number(campo("cant").value);
+    if (!(cant > 0)) throw new Error(`Fila ${n} (${p.nombre}): ingrese la cantidad`);
+    return { tr, tipo: "consumible", p, ubic, cant, modo: campo("modo").value, costo,
+      lote: campo("lote").value.trim() || null, venc: campo("venc").value || null };
+  }
+  const series = campo("series").value.split(/[,\n]/).map(s => s.trim()).filter(Boolean);
+  if (!series.length) throw new Error(`Fila ${n} (${p.nombre}): ingrese los números de serie`);
+  return { tr, tipo: "equipo", p, ubic, series, costo, costoU: calcularCostoUnitario(costo, unidadesFila(tr)) };
+}
+
+async function guardarFila(d, c) {
+  const ordenLinea = d.tr.ordenLinea ?? null;
+  if (d.tipo === "consumible") {
+    const { error } = await supabase.rpc("inv_ingreso_consumible", {
+      p_producto: d.p.id, p_lote: d.lote, p_vencimiento: d.venc,
+      p_cant_pres: d.modo === "pres" ? d.cant : null, p_cant_unid: d.modo === "unid" ? d.cant : null,
+      p_costo_total: d.costo, p_ubicacion: d.ubic, p_proveedor: c.prov,
+      p_factura_numero: c.nro, p_factura_fecha: c.fecha, p_dias_credito: c.dias,
+      p_solicitante: null, p_responsable: c.resp, p_obs: c.obs, p_orden_linea: ordenLinea
+    });
+    if (error) throw error;
+  } else {
+    for (const s of d.series) {
+      const { error } = await supabase.rpc("inv_ingreso_equipo", {
+        p_producto: d.p.id, p_serie: s, p_costo: d.costoU, p_ubicacion: d.ubic, p_proveedor: c.prov,
+        p_factura_numero: c.nro, p_factura_fecha: c.fecha, p_dias_credito: c.dias,
+        p_solicitante: null, p_responsable: c.resp, p_obs: c.obs, p_orden_linea: ordenLinea
+      });
+      if (error) throw new Error(`Serie ${s}: ${error.message}`);
+    }
+  }
+}
+
+async function guardarIngreso() {
+  const msg = $("msgIng"), btn = $("guardarIng");
+  msg.style.color = "#065f46"; msg.textContent = ""; btn.disabled = true;
+  try {
+    const c = {
+      prov: Number($("fProv").value) || null,
+      nro: $("fNro").value.trim(),
+      fecha: $("fFecha").value,
+      dias: $("fDias").value === "" ? 0 : Number($("fDias").value),
+      motivo: $("fMotivo").value,
+      resp: usuarioId
+    };
+    if (!c.prov) throw new Error("Seleccione el proveedor de la factura");
+    if (!c.nro) throw new Error("Ingrese el número de factura");
+    if (!c.fecha) throw new Error("Ingrese la fecha de la factura");
+    if (!(c.dias >= 0)) throw new Error("Los días de crédito no pueden ser negativos");
+    if (!c.resp) throw new Error("Tu usuario no está registrado en la tabla de usuarios");
+    // Fecha, crédito y motivo se guardan en las observaciones de cada movimiento
+    c.obs = `Factura ${c.nro} · Fecha ${c.fecha} · Crédito ${c.dias} día(s) · Motivo: ${c.motivo}`;
+
+    // Las filas vacías se ignoran; se valida todo antes de guardar nada
+    const datos = [];
+    [...$("ingFilas").querySelectorAll("tr")].forEach((tr, i) => {
+      if (!filaVacia(tr)) datos.push(leerFila(tr, i + 1));
+    });
+    if (!datos.length) throw new Error("Ingrese al menos un producto");
+
+    let guardadas = 0;
+    for (const [i, d] of datos.entries()) {
+      try {
+        await guardarFila(d, c);
+        d.tr.remove(); guardadas++;
+      } catch (err) {
+        throw new Error(`Fila ${i + 1} (${d.p.nombre}): ${err.message ?? err}` +
+          (guardadas ? ". Las filas anteriores ya se guardaron y se quitaron de la lista." : ""));
+      }
+    }
+
+    msg.textContent = `✔ Factura ${c.nro} registrada: ${datos.length} producto(s)`;
+    // Se limpia el encabezado para la siguiente factura; proveedor y motivo se conservan
+    $("fNro").value = ""; $("fFecha").value = ""; $("fDias").value = "0";
+    $("ingFilas").innerHTML = "";
+    nuevasFilas(5);
+    totalIng();
+    ocIngActiva = null; $("ocIngSel").textContent = "";
+    await cargarEquipos(); await cargarOCs(); await cargarStockProductos(); cargarMovimientos();
+    $("fNro").focus();
+  } catch (err) {
+    msg.style.color = "#b91c1c";
+    msg.textContent = err.message ?? String(err);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+$("addFila").onclick = () => agregarFila().querySelector("[data-f='prod']").focus();
+$("guardarIng").onclick = guardarIngreso;
+
+// ---------- Stock ----------
+async function cargarStock() {
+  const { data, error } = await supabase.from("stock_actual").select("producto_id, lote_id, cantidad");
+  if (error) return alert(error.message);
+  const { data: lotes } = await supabase.from("lotes").select("id, numero_lote, fecha_vencimiento");
+  const lotesMap = Object.fromEntries((lotes || []).map(l => [l.id, l]));
+  const prodMap = Object.fromEntries(productos.map(p => [p.id, p]));
+  const filas = (data || []).map(r => ({
+    producto: prodMap[r.producto_id]?.nombre ?? "—",
+    lote: lotesMap[r.lote_id]?.numero_lote ?? "",
+    venc: lotesMap[r.lote_id]?.fecha_vencimiento ?? null,
+    cantidad: Number(r.cantidad),
+    unidad: prodMap[r.producto_id]?.unidad_medida ?? ""
+  })).sort((a, b) => (a.venc ?? "9999").localeCompare(b.venc ?? "9999"));
+  window._stock = filas;
+  renderStock();
+}
+function renderStock() {
+  const q = $("stockBuscar").value.trim().toLowerCase();
+  const lista = (window._stock || []).filter(f => !q || [f.producto, f.lote].join(" ").toLowerCase().includes(q));
+  const hoy = new Date().toISOString().slice(0, 10);
+  const en60 = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
+  $("tbStock").innerHTML = lista.map(f => {
+    const cls = f.venc && f.venc <= en60 ? "vence-pronto" : "";
+    return `<tr><td>${esc(f.producto)}</td><td>${esc(f.lote)}</td>
+      <td class="${cls}">${fmtFecha(f.venc)}${f.venc && f.venc < hoy ? " (vencido)" : ""}</td>
+      <td class="r">${f.cantidad} ${esc(f.unidad)}</td></tr>`;
+  }).join("") || `<tr><td colspan="4" class="gris">Sin stock registrado.</td></tr>`;
+}
+$("stockBuscar").oninput = renderStock;
+
+// ---------- Productos y proveedores ----------
+function renderProductos() {
+  $("tbProd").innerHTML = productos.map(p => `<tr><td>${esc(p.codigo_interno)}</td><td>${esc(p.nombre)}</td>
+    <td>${esc(p.marca ?? "")}</td><td>${p.tipo}</td><td>${p.unidad_medida}</td>
+    <td class="r">${p.presentacion_en_unidades}</td></tr>`).join("");
+}
+$("formProd").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  const { error } = await supabase.from("productos").insert({
+    codigo_interno: f.codigo_interno.trim(), nombre: f.nombre.trim(), marca: f.marca || null,
+    tipo: f.tipo, clasificacion: f.clasificacion || null, unidad_medida: f.unidad_medida,
+    presentacion_en_unidades: Number(f.presentacion_en_unidades) || 1
+  });
+  if (error) { $("errProd").textContent = error.message; return; }
+  $("errProd").textContent = "";
+  e.target.reset();
+  await cargarCatalogos(); renderProductos();
+};
+$("formProv").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  const { error } = await supabase.from("proveedores").insert({
+    nombre: f.nombre.trim(), ruc: f.ruc || null, contacto: f.contacto || null, telefono: f.telefono || null
+  });
+  if (error) return alert(error.message);
+  e.target.reset();
+  await cargarCatalogos();
+};
+
+// ---------- Ubicaciones ----------
+function renderUbicaciones() {
+  $("tbUbic").innerHTML = ubicaciones.map(u => `<tr><td>${esc(ruta(u.id))}</td><td>${u.nivel}</td></tr>`).join("")
+    || `<tr><td colspan="2" class="gris">Sin ubicaciones.</td></tr>`;
+}
+$("formUbic").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  const { error } = await supabase.from("ubicaciones").insert({
+    nombre: f.nombre.trim(), padre_id: Number(f.padre_id) || null
+  });
+  if (error) { $("errUbic").textContent = error.message; return; }
+  $("errUbic").textContent = "";
+  e.target.reset();
+  await cargarCatalogos(); renderUbicaciones();
+};
+
+// ---------- Movimientos ----------
+let movRows = [];
+let movOrden = { key: "fecha", dir: -1 };   // por defecto: más recientes primero
+
+async function cargarMovimientos() {
+  const { data, error } = await supabase.from("movimientos")
+    .select("fecha_movimiento, tipo, producto_id, equipo_id, lote_id, cantidad_unidades, costo_unitario, ubicacion_origen_id, ubicacion_destino_id, solicitante, lotes(numero_lote), equipos(numero_serie)")
+    .order("fecha_movimiento", { ascending: false }).limit(200);
+  if (error) return alert(error.message);
+  const prodMap = Object.fromEntries(productos.map(p => [p.id, p]));
+  movRows = (data || []).map(m => {
+    const ubic = m.ubicacion_destino_id ?? m.ubicacion_origen_id;
+    return {
+      fecha: m.fecha_movimiento ?? "",
+      tipo: m.tipo ?? "",
+      producto: prodMap[m.producto_id]?.nombre ?? "",
+      serie: m.equipos?.numero_serie ?? m.lotes?.numero_lote ?? "",
+      cant: Number(m.cantidad_unidades) || 0,
+      costo: m.costo_unitario == null ? null : Number(m.costo_unitario),
+      ubic: ubic ? ruta(ubic) : "",
+      solic: m.solicitante ?? ""
+    };
+  });
+  renderMov();
+}
+
+function renderMov() {
+  const q = norm($("movBuscar").value).trim();
+  const { key, dir } = movOrden;
+  const lista = movRows
+    .filter(r => !q || norm(r.producto).includes(q))
+    .sort((a, b) => {
+      const va = a[key], vb = b[key];
+      if (va == null && vb == null) return 0;
+      if (va == null) return 1;          // los vacíos van al final
+      if (vb == null) return -1;
+      if (typeof va === "number") return (va - vb) * dir;
+      return String(va).localeCompare(String(vb), "es", { numeric: true, sensitivity: "base" }) * dir;
+    });
+  $("tbMov").innerHTML = lista.map(r => `<tr><td>${fmtFechaHora(r.fecha)}</td>
+      <td><span class="badge b-${r.tipo}">${esc(r.tipo)}</span></td>
+      <td>${esc(r.producto)}</td>
+      <td>${esc(r.serie)}</td>
+      <td class="r">${r.cant}</td><td class="r">${money(r.costo)}</td>
+      <td>${esc(r.ubic)}</td><td>${esc(r.solic)}</td></tr>`).join("")
+    || `<tr><td colspan="8" class="gris">Sin movimientos.</td></tr>`;
+  document.querySelectorAll("th.ord").forEach(th => {
+    th.querySelector(".flecha").textContent = th.dataset.key === key ? (dir > 0 ? "▲" : "▼") : "";
+  });
+}
+
+$("movBuscar").oninput = renderMov;
+document.querySelectorAll("th.ord").forEach(th => th.onclick = () => {
+  const k = th.dataset.key;
+  movOrden = movOrden.key === k ? { key: k, dir: -movOrden.dir } : { key: k, dir: 1 };
+  renderMov();
+});
+
+// ---------- Devoluciones: préstamos pendientes ----------
+async function cargarPendientes() {
+  const { data, error } = await supabase.from("prestamos_pendientes").select("*").order("fecha_movimiento", { ascending: true });
+  if (error) { $("devMsg").style.color = "#b91c1c"; $("devMsg").textContent = error.message; return; }
+  pendientes = (data || []).filter(p => Number(p.pendiente) > 0);
+  renderPendientes();
+}
+function renderPendientes() {
+  $("tbDev").innerHTML = pendientes.map(p => `<tr>
+    <td><input type="checkbox" data-dev="${p.id}"></td>
+    <td>${esc(p.producto)}</td>
+    <td>${esc(p.numero_serie ?? p.numero_lote ?? "")}</td>
+    <td class="r">${Number(p.pendiente)}</td>
+    <td>${esc(p.solicitante ?? "")}</td>
+    <td>${fmtFechaHora(p.fecha_movimiento)}</td></tr>`).join("")
+    || `<tr><td colspan="6" class="gris">No hay préstamos pendientes de devolución.</td></tr>`;
+  $("devTodos").checked = false;
+  actualizarContadorDev();
+}
+const seleccionadosDev = () => [...document.querySelectorAll("[data-dev]:checked")].map(c => Number(c.dataset.dev));
+function actualizarContadorDev() { $("devCount").textContent = seleccionadosDev().length + " seleccionado(s)"; }
+$("tbDev").addEventListener("change", actualizarContadorDev);
+$("devTodos").onchange = (e) => {
+  document.querySelectorAll("[data-dev]").forEach(c => c.checked = e.target.checked);
+  actualizarContadorDev();
+};
+$("devRegistrar").onclick = async () => {
+  const msg = $("devMsg");
+  msg.style.color = "#065f46"; msg.textContent = "";
+  const ids = seleccionadosDev();
+  if (!ids.length) { msg.style.color = "#b91c1c"; msg.textContent = "Seleccione al menos un producto"; return; }
+  if (!usuarioId) { msg.style.color = "#b91c1c"; msg.textContent = "Tu usuario no está registrado en la tabla de usuarios"; return; }
+  const btn = $("devRegistrar"); btn.disabled = true;
+  try {
+    const { data, error } = await supabase.rpc("inv_devolver", {
+      p_ids: ids, p_responsable: usuarioId, p_obs: $("devObs").value.trim() || null
+    });
+    if (error) throw error;
+    msg.textContent = `✔ ${data} devolución(es) registrada(s)`;
+    $("devObs").value = "";
+    await cargarPendientes(); await cargarEquipos(); cargarMovimientos();
+  } catch (err) {
+    msg.style.color = "#b91c1c";
+    msg.textContent = err.message ?? String(err);
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+// ---------- Stock de productos (para la orden de compra) ----------
+async function cargarStockProductos() {
+  const { data } = await supabase.from("producto_stock").select("producto_id, stock, vence_cercano");
+  stockProductos = Object.fromEntries((data || []).map(r => [r.producto_id, { stock: Number(r.stock), vence: r.vence_cercano }]));
+}
+
+// ---------- Orden de compra ----------
+async function cargarOCs() {
+  const { data, error } = await supabase.from("ordenes_compra_v").select("*").order("fecha_creacion", { ascending: false });
+  if (error) return alert(error.message);
+  ocLista = data || [];
+  ocIngLista = ocLista.filter(o => o.estado === "pendiente" || o.estado === "parcial");
+  renderOCs();
+}
+
+function renderOCs() {
+  const q = $("ocBuscar").value;
+  const lista = ocLista.filter(o => coincide(q, [String(o.id), o.observaciones ?? "", fmtFecha(o.fecha_creacion), o.estado]));
+  $("tbOC").innerHTML = lista.map(o => `<tr data-oc="${o.id}" style="cursor:pointer" class="${ocActual?.id === o.id ? "on-row" : ""}">
+    <td><b>#${o.id}</b></td><td>${fmtFecha(o.fecha_creacion)}</td>
+    <td><span class="badge b-${o.estado}">${o.estado}</span></td>
+    <td>${esc(o.observaciones ?? "")}</td>
+    <td class="r">${o.lineas_atendidas} / ${o.lineas_total}</td></tr>`).join("")
+    || `<tr><td colspan="5" class="gris">Sin órdenes de compra</td></tr>`;
+}
+$("ocBuscar").oninput = renderOCs;
+$("tbOC").addEventListener("click", (e) => {
+  const tr = e.target.closest("[data-oc]");
+  if (tr) cargarOC(Number(tr.dataset.oc));
+});
+
+// Una orden se puede editar solo si está pendiente y no tiene atenciones
+const ocEditable = () => !ocActual || (ocActual.estado === "pendiente" && Number(ocActual.lineas_atendidas) === 0);
+
+function actualizarEstadoOC() {
+  const editable = ocEditable();
+  $("ocEstado").textContent = ocActual
+    ? `Orden #${ocActual.id} · ${ocActual.estado}${editable ? "" : " · solo lectura (ya fue atendida o archivada)"}`
+    : "Nueva orden de compra";
+  $("ocGuardar").disabled = !editable;
+  $("ocEliminar").classList.toggle("oculto", !ocActual || !editable);
+  $("ocObs").disabled = !editable;
+  $("ocProdBuscar").disabled = false;
+}
+
+async function cargarOC(id) {
+  const o = ocLista.find(x => x.id === id);
+  if (!o) return;
+  const { data, error } = await supabase.from("ordenes_compra_lineas").select("producto_id, cantidad_requerida").eq("orden_id", id);
+  if (error) return alert(error.message);
+  ocActual = o;
+  ocCantidades = Object.fromEntries((data || []).map(l => [l.producto_id, Number(l.cantidad_requerida)]));
+  $("ocObs").value = o.observaciones ?? "";
+  $("ocMsg").textContent = "";
+  renderProdsOC(); actualizarEstadoOC(); renderOCs();
+}
+
+function renderProdsOC() {
+  const q = $("ocProdBuscar").value;
+  const editable = ocEditable();
+  const soloPedidos = $("ocSoloPedidos").checked;
+  $("tbOCProd").innerHTML = productos.filter(p => coincide(q, [p.nombre, p.codigo_interno, p.marca ?? ""]) && (!soloPedidos || ocCantidades[p.id] > 0)).map(p => {
+    const s = stockProductos[p.id] || { stock: 0, vence: null };
+    const val = ocCantidades[p.id] ?? "";
+    return `<tr>
+      <td>${esc(p.nombre)}<div class="gris">${esc(p.codigo_interno)}</div></td>
+      <td class="r">${s.stock} ${esc(p.unidad_medida)}</td>
+      <td>${s.vence ? fmtFecha(s.vence) : "—"}</td>
+      <td class="r"><input class="inp" type="number" min="0" step="1" data-oc-prod="${p.id}" value="${val}" ${editable ? "" : "disabled"}></td></tr>`;
+  }).join("") || `<tr><td colspan="4" class="gris">Sin productos</td></tr>`;
+}
+$("ocProdBuscar").oninput = renderProdsOC;
+$("ocSoloPedidos").onchange = renderProdsOC;
+$("tbOCProd").addEventListener("input", (e) => {
+  const inp = e.target.closest("[data-oc-prod]");
+  if (!inp) return;
+  const id = Number(inp.dataset.ocProd);
+  const cant = Number(inp.value);
+  if (cant > 0) ocCantidades[id] = cant; else delete ocCantidades[id];
+});
+
+$("ocNueva").onclick = () => {
+  ocActual = null; ocCantidades = {};
+  $("ocObs").value = ""; $("ocMsg").textContent = "";
+  renderProdsOC(); actualizarEstadoOC(); renderOCs();
+};
+
+$("ocGuardar").onclick = async () => {
+  const msg = $("ocMsg");
+  msg.style.color = "#065f46"; msg.textContent = "";
+  const lineas = Object.entries(ocCantidades).filter(([, c]) => Number(c) > 0)
+    .map(([pid, c]) => ({ producto_id: Number(pid), cantidad: Number(c) }));
+  if (!lineas.length) { msg.style.color = "#b91c1c"; msg.textContent = "Ingrese la cantidad requerida en al menos un producto"; return; }
+  const obs = $("ocObs").value.trim() || null;
+  const btn = $("ocGuardar"); btn.disabled = true;
+  try {
+    if (ocActual) {
+      const { error } = await supabase.rpc("inv_editar_orden", { p_id: ocActual.id, p_observaciones: obs, p_lineas: lineas });
+      if (error) throw error;
+      msg.textContent = `✔ Orden #${ocActual.id} actualizada`;
+      await cargarOCs(); await cargarOC(ocActual.id);
+    } else {
+      const { data, error } = await supabase.rpc("inv_crear_orden", { p_observaciones: obs, p_lineas: lineas });
+      if (error) throw error;
+      await cargarOCs();
+      await cargarOC(data);
+      $("ocMsg").style.color = "#065f46";
+      $("ocMsg").textContent = `✔ Orden #${data} creada`;
+    }
+  } catch (err) {
+    msg.style.color = "#b91c1c";
+    msg.textContent = err.message ?? String(err);
+  } finally {
+    btn.disabled = false;
+    actualizarEstadoOC();
+  }
+};
+
+$("ocEliminar").onclick = async () => {
+  if (!ocActual) return;
+  if (!confirm(`¿Eliminar la orden #${ocActual.id}?`)) return;
+  const msg = $("ocMsg");
+  const { error } = await supabase.rpc("inv_eliminar_orden", { p_id: ocActual.id });
+  if (error) { msg.style.color = "#b91c1c"; msg.textContent = error.message; return; }
+  msg.style.color = "#065f46"; msg.textContent = "✔ Orden eliminada";
+  ocActual = null; ocCantidades = {};
+  await cargarOCs(); renderProdsOC(); actualizarEstadoOC();
+};
+
+// Atender una orden desde Ingreso: se cargan sus líneas pendientes como filas de ingreso
+async function cargarOCIngreso(o) {
+  const { data, error } = await supabase.from("ordenes_compra_lineas")
+    .select("id, producto_id, cantidad_requerida, cantidad_atendida").eq("orden_id", o.id);
+  if (error) return alert(error.message);
+  const lineas = (data || []).filter(l => Number(l.cantidad_requerida) - Number(l.cantidad_atendida) > 0);
+  if (!lineas.length) return alert("Esta orden no tiene líneas pendientes");
+  $("ingFilas").innerHTML = "";
+  for (const l of lineas) {
+    const p = productos.find(x => x.id === l.producto_id);
+    if (!p) continue;
+    const tr = agregarFila();
+    tr.ordenLinea = l.id;
+    await elegirProdFila(tr, p);
+    const restante = Number(l.cantidad_requerida) - Number(l.cantidad_atendida);
+    const pres = Number(p.presentacion_en_unidades) || 1;
+    const modoSel = tr.querySelector("[data-f='modo']");
+    // Por defecto se ingresa en presentación; si no es múltiplo exacto, se usa unidades
+    if (pres > 1 && restante % pres === 0) {
+      modoSel.value = "pres";
+      tr.querySelector("[data-f='cant']").value = restante / pres;
+    } else {
+      modoSel.value = "unid";
+      tr.querySelector("[data-f='cant']").value = restante;
+    }
+    actualizarFila(tr);
+  }
+  if (!$("ingFilas").children.length) nuevasFilas(5);
+  totalIng();
+  ocIngActiva = o;
+  $("ocIngSel").textContent = `✔ Orden #${o.id} · ${lineas.length} línea(s) cargadas. Edite o quite líneas antes de registrar.`;
+  $("ocIngBuscar").value = "";
+}
+let ocIngActiva = null;
+buscador("ocIngBuscar", "ocIngRes",
+  (q) => ocIngLista.filter(o => coincide(q, [String(o.id), o.observaciones ?? "", fmtFecha(o.fecha_creacion)])),
+  (o) => `#${o.id} · ${fmtFecha(o.fecha_creacion)} · ${esc(o.observaciones ?? "")} <span class="gris">· ${o.estado}</span>`,
+  (o) => cargarOCIngreso(o));
+
+// ---------- Pestañas ----------
+document.querySelectorAll(".tab").forEach(b => b.onclick = async () => {
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === b));
+  ["reg", "oc", "stock", "prod", "ubic", "mov"].forEach(k => $("s-" + k).classList.toggle("oculto", b.dataset.tab !== k));
+  if (b.dataset.tab === "oc") { await cargarOCs(); await cargarStockProductos(); renderProdsOC(); }
+  if (b.dataset.tab === "stock") await cargarStock();
+  if (b.dataset.tab === "prod") renderProductos();
+  if (b.dataset.tab === "ubic") renderUbicaciones();
+  if (b.dataset.tab === "mov") await cargarMovimientos();
+});
+
+// ---------- Inicio ----------
+(async () => {
+  await cargarCatalogos();
+  if (!["admin", "asistente"].includes(rolUsuario)) {
+    document.querySelector(".wrap").classList.add("oculto");
+    $("sinAcceso").classList.remove("oculto");
+    return;
+  }
+  if (!$("ingFilas").children.length) nuevasFilas(5);
+  await cargarOCs();
+  await cargarStockProductos();
+  await cargarEquipos();
+  mostrarCampos();
+  renderProductos(); renderUbicaciones();
+  cargarMovimientos();
+})();
+</script>
+</body>
+</html>
