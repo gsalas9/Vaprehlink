@@ -872,135 +872,6 @@ async function borrarTratamiento(id){
   cargarTrat();
 }
 
-// ---------- Presupuesto: PDF para imprimir (sin odontograma) ----------
-async function generarPresupuestoPdf(){
-  if (!pres) return mostrar("No hay un presupuesto seleccionado.");
-  const { jsPDF } = await cargarJsPDF();
-
-  const { data: pac, error } = await supabase.from("pacientes")
-    .select("nombres, apellidos, tipo_documento, numero_documento, fecha_nacimiento")
-    .eq("id", pid).single();
-  if (error) return mostrar("Error: " + error.message);
-
-  const doc = new jsPDF({ unit: "mm", format: "a4" });
-  const M = 15, DER = 195, FIN = 262;
-  const pzTxt = (x) => { const m = String(x ?? "").match(/^\s*(\d+)/); return m ? fmtPieza(m[1]) : String(x ?? "").replace(/\s*\(.*\)\s*$/, "").trim(); };
-  const fechaHoy = new Date().toLocaleDateString("es-PE");
-  const nombrePac = `${pac.nombres ?? ""} ${pac.apellidos ?? ""}`.trim();
-
-  // ----- Encabezado -----
-  doc.setFont(undefined, "bold"); doc.setFontSize(14);
-  doc.text("Clínica Vapreh", M, 20);
-  doc.setFont(undefined, "normal"); doc.setFontSize(9);
-  const prof = $("p_profesional").textContent.trim();
-  const datosDerecha = [
-    ...(prof && prof !== "—" ? [prof] : []),
-    `Fecha impresión: ${fechaHoy}`,
-    `ID: ${pres.id}`
-  ];
-  datosDerecha.forEach((t, i) => doc.text(t, DER, 16 + i * 4.5, { align: "right" }));
-
-  // ----- Título -----
-  doc.setFont(undefined, "bold"); doc.setFontSize(16);
-  doc.text(`Presupuesto n° ${pres.numero}:`, 105, 50, { align: "center" });
-
-  // ----- Paciente -----
-  let y = 68;
-  doc.setFontSize(13); doc.text("Paciente:", M, y);
-  doc.setFontSize(9.5);
-  y += 8;
-  doc.setFont(undefined, "bold"); doc.text("Nombre:", M, y);
-  doc.setFont(undefined, "normal"); doc.text(nombrePac, M + 22, y);
-  doc.setFont(undefined, "bold"); doc.text("Fecha de nacimiento:", 110, y);
-  doc.setFont(undefined, "normal"); doc.text(pac.fecha_nacimiento ? fechaCorta(pac.fecha_nacimiento) : "—", 150, y);
-  y += 6;
-  doc.setFont(undefined, "bold"); doc.text("N° de identificación:", M, y);
-  doc.setFont(undefined, "normal"); doc.text(`${pac.tipo_documento ?? "DNI"} ${pac.numero_documento ?? ""}`.trim(), M + 40, y);
-
-  // ----- Detalle -----
-  y += 14;
-  doc.setFont(undefined, "bold"); doc.setFontSize(13);
-  doc.text("Detalle del Presupuesto:", M, y);
-  y += 5;
-
-  // Columnas: estado, prestación (ancho), pieza, precio, dcto, total
-  const C = { est: M, pres: M + 24, pieza: 132, precio: 160, dcto: 176, total: DER };
-  const cabecera = () => {
-    doc.setFont(undefined, "bold"); doc.setFontSize(9);
-    doc.text("Estado", C.est, y + 5);
-    doc.text("Prestaciones clínicas", C.pres, y + 5);
-    doc.text("Pieza(s)", C.pieza, y + 5);
-    doc.text("Precio", C.precio, y + 5, { align: "right" });
-    doc.text("Dcto.", C.dcto, y + 5, { align: "right" });
-    doc.text("Total", C.total, y + 5, { align: "right" });
-    doc.setLineWidth(0.4); doc.line(M, y + 7.5, DER, y + 7.5);
-    y += 11;
-    doc.setFont(undefined, "normal"); doc.setFontSize(9);
-  };
-  cabecera();
-
-  for (const d of detalles) {
-    const desc = doc.splitTextToSize(String(d.descripcion ?? ""), C.pieza - C.pres - 4);
-    const alto = Math.max(desc.length, 1) * 4.5 + 3;
-    if (y + alto > FIN) { doc.addPage(); y = 20; cabecera(); }
-    doc.text(d.realizada ? "Realizada" : "Pendiente", C.est, y + 4);
-    desc.forEach((l, i) => doc.text(l, C.pres, y + 4 + i * 4.5));
-    doc.text(pzTxt(d.pieza) || "—", C.pieza, y + 4);
-    doc.text(soles(d.precio_unitario), C.precio, y + 4, { align: "right" });
-    doc.text(Number(d.descuento) > 0 ? soles(d.descuento) : "0%", C.dcto, y + 4, { align: "right" });
-    doc.text(soles(d.subtotal), C.total, y + 4, { align: "right" });
-    y += alto;
-    doc.setDrawColor(230); doc.setLineWidth(0.2); doc.line(M, y - 1.5, DER, y - 1.5); doc.setDrawColor(0);
-  }
-  if (!detalles.length) { doc.text("Sin prestaciones", M, y + 4); y += 8; }
-
-  // ----- Resumen y estado de cuenta -----
-  const sumPrecio = detalles.reduce((s, d) => s + Number(d.precio_unitario || 0), 0);
-  const sumDescItems = detalles.reduce((s, d) => s + Number(d.descuento || 0), 0);
-  const dTotal = sumDescItems + Number(pres.descuento || 0);
-  const abonos = pagos.filter(p => p.estado === "confirmado").reduce((s, p) => s + Number(p.monto), 0);
-  const total = Number(pres.total);
-
-  if (y + 60 > FIN) { doc.addPage(); y = 20; }
-  y += 12;
-  doc.setFont(undefined, "bold"); doc.setFontSize(13);
-  doc.text("Resumen del Presupuesto:", M, y);
-  doc.text("Estado de cuenta:", 110, y);
-  y += 8;
-  doc.setFontSize(9.5);
-
-  const fila = (x1, x2, yy, label, valor, negrita = false) => {
-    doc.setFont(undefined, negrita ? "bold" : "normal");
-    doc.text(label, x1, yy);
-    doc.text(valor, x2, yy, { align: "right" });
-  };
-  fila(M, 95, y, "Prestaciones clínicas", soles(sumPrecio));
-  fila(M, 95, y + 6, "Subtotal", soles(sumPrecio), true);
-  fila(M, 95, y + 12, "Descuento total", `(-) ${soles(dTotal)}`);
-  doc.setLineWidth(0.3); doc.line(M, y + 16, 95, y + 16);
-  fila(M, 95, y + 22, "Total del presupuesto", soles(total), true);
-
-  fila(110, DER, y, "Total del presupuesto", soles(total));
-  fila(110, DER, y + 6, "Abonos del paciente", `(-) ${soles(abonos)}`);
-  doc.setLineWidth(0.3); doc.line(110, y + 10, DER, y + 10);
-  fila(110, DER, y + 16, "Total por pagar", soles(total - abonos), true);
-
-  // ----- Pie de página -----
-  const n = doc.getNumberOfPages();
-  for (let i = 1; i <= n; i++) {
-    doc.setPage(i);
-    doc.setFont(undefined, "normal"); doc.setFontSize(8); doc.setTextColor(110);
-    doc.text("Clínica Vapreh", M, 287);
-    doc.text(`Página ${i} de ${n}`, DER, 287, { align: "right" });
-    doc.setTextColor(0);
-  }
-
-  // Nombre del archivo: paciente + número de presupuesto
-  const limpio = (t) => String(t).replace(/[\\/:*?"<>|]/g, "").replace(/\s+/g, " ").trim();
-  doc.save(`${limpio(nombrePac)} - Presupuesto ${limpio(pres.numero)}.pdf`);
-}
-$("p_btnImprimir").onclick = generarPresupuestoPdf;
-
 // ---------- Pagos: menú de opciones y comprobante PDF ----------
 let pagosLista = [];
 const menuDe = (id) => document.querySelector(`[data-menu="${id}"]`);
@@ -1891,6 +1762,136 @@ $("p_guardarObs").onclick = async () => {
 };
 
 window.__pres = (id) => { PRES_ID = id; return iniciar(); };
+
+// ---------- Presupuesto: PDF para imprimir (sin odontograma) ----------
+async function generarPresupuestoPdf(){
+  if (!pres) return mostrar("No hay un presupuesto seleccionado.");
+  const { jsPDF } = await cargarJsPDF();
+
+  const { data: pac, error } = await supabase.from("pacientes")
+    .select("nombres, apellidos, tipo_documento, numero_documento, fecha_nacimiento")
+    .eq("id", pid).single();
+  if (error) return mostrar("Error: " + error.message);
+
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const M = 15, DER = 195, FIN = 262;
+  const pzTxt = (x) => { const m = String(x ?? "").match(/^\s*(\d+)/); return m ? fmtPieza(m[1]) : String(x ?? "").replace(/\s*\(.*\)\s*$/, "").trim(); };
+  const fechaHoy = new Date().toLocaleDateString("es-PE");
+  const nombrePac = `${pac.nombres ?? ""} ${pac.apellidos ?? ""}`.trim();
+
+  // ----- Encabezado -----
+  doc.setFont(undefined, "bold"); doc.setFontSize(14);
+  doc.text("Clínica Vapreh", M, 20);
+  doc.setFont(undefined, "normal"); doc.setFontSize(9);
+  const prof = $("p_profesional").textContent.trim();
+  const datosDerecha = [
+    ...(prof && prof !== "—" ? [prof] : []),
+    `Fecha impresión: ${fechaHoy}`,
+    `ID: ${pres.id}`
+  ];
+  datosDerecha.forEach((t, i) => doc.text(t, DER, 16 + i * 4.5, { align: "right" }));
+
+  // ----- Título -----
+  doc.setFont(undefined, "bold"); doc.setFontSize(16);
+  doc.text(`Presupuesto n° ${pres.numero}:`, 105, 50, { align: "center" });
+
+  // ----- Paciente -----
+  let y = 68;
+  doc.setFontSize(13); doc.text("Paciente:", M, y);
+  doc.setFontSize(9.5);
+  y += 8;
+  doc.setFont(undefined, "bold"); doc.text("Nombre:", M, y);
+  doc.setFont(undefined, "normal"); doc.text(nombrePac, M + 22, y);
+  doc.setFont(undefined, "bold"); doc.text("Fecha de nacimiento:", 110, y);
+  doc.setFont(undefined, "normal"); doc.text(pac.fecha_nacimiento ? fechaCorta(pac.fecha_nacimiento) : "—", 150, y);
+  y += 6;
+  doc.setFont(undefined, "bold"); doc.text("N° de identificación:", M, y);
+  doc.setFont(undefined, "normal"); doc.text(`${pac.tipo_documento ?? "DNI"} ${pac.numero_documento ?? ""}`.trim(), M + 40, y);
+
+  // ----- Detalle -----
+  y += 14;
+  doc.setFont(undefined, "bold"); doc.setFontSize(13);
+  doc.text("Detalle del Presupuesto:", M, y);
+  y += 5;
+
+  // Columnas: estado, prestación (ancho), pieza, precio, dcto, total
+  const C = { est: M, pres: M + 24, pieza: 132, precio: 160, dcto: 176, total: DER };
+  const cabecera = () => {
+    doc.setFont(undefined, "bold"); doc.setFontSize(9);
+    doc.text("Estado", C.est, y + 5);
+    doc.text("Prestaciones clínicas", C.pres, y + 5);
+    doc.text("Pieza(s)", C.pieza, y + 5);
+    doc.text("Precio", C.precio, y + 5, { align: "right" });
+    doc.text("Dcto.", C.dcto, y + 5, { align: "right" });
+    doc.text("Total", C.total, y + 5, { align: "right" });
+    doc.setLineWidth(0.4); doc.line(M, y + 7.5, DER, y + 7.5);
+    y += 11;
+    doc.setFont(undefined, "normal"); doc.setFontSize(9);
+  };
+  cabecera();
+
+  for (const d of detalles) {
+    const desc = doc.splitTextToSize(String(d.descripcion ?? ""), C.pieza - C.pres - 4);
+    const alto = Math.max(desc.length, 1) * 4.5 + 3;
+    if (y + alto > FIN) { doc.addPage(); y = 20; cabecera(); }
+    doc.text(d.realizada ? "Realizada" : "Pendiente", C.est, y + 4);
+    desc.forEach((l, i) => doc.text(l, C.pres, y + 4 + i * 4.5));
+    doc.text(pzTxt(d.pieza) || "—", C.pieza, y + 4);
+    doc.text(soles(d.precio_unitario), C.precio, y + 4, { align: "right" });
+    doc.text(Number(d.descuento) > 0 ? soles(d.descuento) : "0%", C.dcto, y + 4, { align: "right" });
+    doc.text(soles(d.subtotal), C.total, y + 4, { align: "right" });
+    y += alto;
+    doc.setDrawColor(230); doc.setLineWidth(0.2); doc.line(M, y - 1.5, DER, y - 1.5); doc.setDrawColor(0);
+  }
+  if (!detalles.length) { doc.text("Sin prestaciones", M, y + 4); y += 8; }
+
+  // ----- Resumen y estado de cuenta -----
+  const sumPrecio = detalles.reduce((s, d) => s + Number(d.precio_unitario || 0), 0);
+  const sumDescItems = detalles.reduce((s, d) => s + Number(d.descuento || 0), 0);
+  const dTotal = sumDescItems + Number(pres.descuento || 0);
+  const abonos = pagos.filter(p => p.estado === "confirmado").reduce((s, p) => s + Number(p.monto), 0);
+  const total = Number(pres.total);
+
+  if (y + 60 > FIN) { doc.addPage(); y = 20; }
+  y += 12;
+  doc.setFont(undefined, "bold"); doc.setFontSize(13);
+  doc.text("Resumen del Presupuesto:", M, y);
+  doc.text("Estado de cuenta:", 110, y);
+  y += 8;
+  doc.setFontSize(9.5);
+
+  const fila = (x1, x2, yy, label, valor, negrita = false) => {
+    doc.setFont(undefined, negrita ? "bold" : "normal");
+    doc.text(label, x1, yy);
+    doc.text(valor, x2, yy, { align: "right" });
+  };
+  fila(M, 95, y, "Prestaciones clínicas", soles(sumPrecio));
+  fila(M, 95, y + 6, "Subtotal", soles(sumPrecio), true);
+  fila(M, 95, y + 12, "Descuento total", `(-) ${soles(dTotal)}`);
+  doc.setLineWidth(0.3); doc.line(M, y + 16, 95, y + 16);
+  fila(M, 95, y + 22, "Total del presupuesto", soles(total), true);
+
+  fila(110, DER, y, "Total del presupuesto", soles(total));
+  fila(110, DER, y + 6, "Abonos del paciente", `(-) ${soles(abonos)}`);
+  doc.setLineWidth(0.3); doc.line(110, y + 10, DER, y + 10);
+  fila(110, DER, y + 16, "Total por pagar", soles(total - abonos), true);
+
+  // ----- Pie de página -----
+  const n = doc.getNumberOfPages();
+  for (let i = 1; i <= n; i++) {
+    doc.setPage(i);
+    doc.setFont(undefined, "normal"); doc.setFontSize(8); doc.setTextColor(110);
+    doc.text("Clínica Vapreh", M, 287);
+    doc.text(`Página ${i} de ${n}`, DER, 287, { align: "right" });
+    doc.setTextColor(0);
+  }
+
+  // Nombre del archivo: paciente + número de presupuesto
+  const limpio = (t) => String(t).replace(/[\\/:*?"<>|]/g, "").replace(/\s+/g, " ").trim();
+  doc.save(`${limpio(nombrePac)} - Presupuesto ${limpio(pres.numero)}.pdf`);
+}
+$("p_btnImprimir").onclick = generarPresupuestoPdf;
+
 
 // ---------- Rx y documentos: carga al bucket "imagenes" y registro en imagenes_paciente ----------
 const RX_BUCKET = "imagenes";
