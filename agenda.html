@@ -373,15 +373,16 @@ $("calNext").onclick = () => { calMes = calMes[1] === 12 ? [calMes[0]+1, 1] : [c
 $("btnSide").onclick = () => $("side").classList.toggle("oculto");
 
 // ---------- Carga de datos ----------
-const ANIO_ACTUAL = aYMD(new Date()).slice(0, 4);
-const R2_BASE = "https://pub-37f8a39c117247e19e0660b60e1259a9.r2.dev"; // <- URL pública de tu bucket R2
-const cacheAnios = {};
+// Desde esta fecha las citas están en Supabase; antes, en R2 (un solo archivo citas.json)
+const CORTE_SUPABASE = "2026-01-01";
+const R2_CITAS_URL = "https://pub-37f8a39c117247e19e0660b60e1259a9.r2.dev/citas/citas.json";
+let citasR2 = null;   // se descarga una sola vez por sesión
 
 async function cargar(){
   if (typeof vista !== "undefined" && vista === "semanal") return cargarSemana().catch(e => { $("error").textContent = "Error: " + e.message; });
   $("error").textContent = "";
   try {
-    if (fecha.slice(0, 4) === ANIO_ACTUAL) await cargarDeSupabase();
+    if (fecha >= CORTE_SUPABASE) await cargarDeSupabase();
     else await cargarDeR2();
     render();
   } catch (e) {
@@ -421,15 +422,15 @@ async function cargarDeSupabase(){
 }
 
 async function cargarDeR2(){
-  const anio = fecha.slice(0, 4);
-  if (!cacheAnios[anio]) {
-    const res = await fetch(`${R2_BASE}/citas/${anio}.json`);
-    if (res.status === 404) cacheAnios[anio] = [];
+  if (citasR2 === null) {
+    const res = await fetch(R2_CITAS_URL);
+    if (res.status === 404) citasR2 = [];
     else if (!res.ok) throw new Error(`R2 respondió ${res.status}`);
-    else cacheAnios[anio] = await res.json();
+    else citasR2 = await res.json();
   }
-  citas = cacheAnios[anio].filter(c => c.fecha_cita === fecha).map(mapearR2);
+  citas = citasR2.filter(c => c.fecha_cita === fecha).map(mapearR2);
   presup = {};
+  render();
 }
 
 // Estados de la base anterior (R2) a los estados de la nueva agenda
